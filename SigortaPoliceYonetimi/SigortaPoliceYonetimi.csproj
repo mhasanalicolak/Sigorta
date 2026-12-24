@@ -38,6 +38,8 @@
     <PackageReference Include="ClosedXML" Version="[0.105.1]" />
     <PackageReference Include="PDFsharp-MigraDoc-GDI" Version="[6.2.4]" />
     <PackageReference Include="InTheHand.Net.Bluetooth" Version="[4.2.5]" />
+    <!-- PDF paketinin getirdiği 8.0.1'de bilinen açık var; düzeltilmiş sürüm -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[8.0.2]" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System" />
@@ -59,6 +61,12 @@
     <Compile Include="Forms\HesapKarti.cs" />
     <Compile Include="Forms\SatirSecimi.cs" />
     <Compile Include="Forms\Mesajlar.cs" />
+    <Compile Include="Models\HasarAnalizi.cs" />
+    <Compile Include="Data\IHasarAnalizci.cs" />
+    <Compile Include="Data\GeminiAnalizci.cs" />
+    <Compile Include="Data\YzIslemleri.cs" />
+    <Compile Include="Forms\YzAnahtarForm.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\YzSonucForm.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Data\IslemKayitlari.cs" />
     <Compile Include="Data\YedekIslemleri.cs" />
     <Compile Include="Forms\IslemKayitlariForm.cs"><SubType>Form</SubType></Compile>

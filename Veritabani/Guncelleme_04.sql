@@ -49,6 +49,16 @@ IF COL_LENGTH(N'dbo.Kullanicilar', N'BostaKilitDakika') IS NULL
         CONSTRAINT CK_Kullanicilar_BostaKilit CHECK (BostaKilitDakika BETWEEN 0 AND 240);
 GO
 
+/* ---------- 3) Hasarlar: yapay zeka ön analizinin ayrıntısı ---------- */
+IF COL_LENGTH(N'dbo.Hasarlar', N'YzOzet') IS NULL
+    ALTER TABLE dbo.Hasarlar ADD YzOzet NVARCHAR(500) NULL, YzUyari NVARCHAR(300) NULL, YzTarih DATETIME NULL, YzKaynak NVARCHAR(30) NULL;
+GO
+
+/* ---------- 4) İşlem kayıtları sayfası için indeks ---------- */
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Loglar_Tarih')
+    CREATE INDEX IX_Loglar_Tarih ON dbo.Loglar(Tarih DESC, LogId DESC) INCLUDE (KullaniciId, Islem);
+GO
+
 PRINT N'Güncelleme 04 tamamlandı: ' + DB_NAME();
 GO
 SET NOEXEC OFF;

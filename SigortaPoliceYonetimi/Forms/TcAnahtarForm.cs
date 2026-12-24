@@ -67,7 +67,7 @@ namespace SigortaPoliceYonetimi.Forms
                 await Task.Run(() =>
                 {
                     if (yukle) TcSifreleme.YedektenYukle(File.ReadAllBytes(dosya), parola, TcIslemleri.Ornek());
-                    else File.WriteAllBytes(dosya, TcSifreleme.YedekOlustur(parola));
+                    else File.WriteAllBytes(dosya, TcIslemleri.AnahtarYedegi(parola));
                 });
                 if (Kapandi) return;
                 Mesgul(false);

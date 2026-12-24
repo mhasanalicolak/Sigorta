@@ -80,6 +80,13 @@ namespace SigortaPoliceYonetimi.Data
             catch (SqlException ex) { LogYazici.HataYaz(ex); }
         }
 
+        /// <summary>Anahtarın parolalı yedeği; yalnız yönetici alabilir.</summary>
+        public static byte[] AnahtarYedegi(string parola)
+        {
+            Oturum.YetkiIste();
+            return TcSifreleme.YedekOlustur(parola);
+        }
+
         /// <summary>Satırdaki TC'yi açar (sorguda TcSifreli sütunu olmalı).</summary>
         public static string Oku(DataRow r) { return TcSifreleme.Coz(r["TcSifreli"] as byte[]); }
 

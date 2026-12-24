@@ -88,7 +88,7 @@ namespace SigortaPoliceYonetimi.Forms
             altCubuk.SagaEkle(btnKaydet, btnVazgec);
 
             PencereDuzeni.Kur(this, pencereGenisligi, kart.Bottom, baslik, icerik, altCubuk);
-            baslik.Ayarla(Text, kullanici == null ? "İlk şifreyi kişiye siz iletin; girişten sonra değiştirebilir."
+            baslik.Ayarla(Text, kullanici == null ? "İlk şifreyi kişiye siz iletin; ilk girişte kendi şifresini belirler."
                 : musteri ? "Müşteri hesabının rolü değiştirilemez."
                 : kullanici.KullaniciId == Oturum.KullaniciId ? "Kendi rolünüzü değiştiremezsiniz."
                 : "Rol değişikliği kişinin bir sonraki girişinde geçerli olur.", null);

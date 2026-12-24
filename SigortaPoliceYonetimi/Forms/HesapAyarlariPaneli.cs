@@ -24,7 +24,11 @@ namespace SigortaPoliceYonetimi.Forms
         private readonly HesapIslemleri hesap = new HesapIslemleri();
         private Rozet rozetGoogle, rozetTelefon, rozetEposta;
         private Button btnGoogleBagla;
-        private Label lblVeritabani, lblEposta, lblSonGiris;
+        private Label lblVeritabani, lblEposta, lblSonGiris, lblAdSoyad;
+        private Avatar avatar;
+        private ComboBox cmbKilit;
+        private readonly List<int> kilitSureleri = new List<int>(HesapIslemleri.KilitSureleri);
+        private int kayitliSure;
 
         public HesapAyarlariPaneli()
         {
@@ -40,8 +44,24 @@ namespace SigortaPoliceYonetimi.Forms
             kartlar.Add(SilmeKarti());
             foreach (KartPanel k in kartlar) Controls.Add(k);
 
+            Oturum.AdYenilendi += AdiYenile;
             Load += (s, e) => { DurumlariYenile(); Yerlestir(); };
             Resize += (s, e) => Yerlestir();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) Oturum.AdYenilendi -= AdiYenile;
+            base.Dispose(disposing);
+        }
+
+        /// <summary>Kişi adını değiştirince profil kartındaki ad ve baş harfler yenilenir.</summary>
+        private void AdiYenile()
+        {
+            if (IsDisposed || Oturum.Aktif == null) return;
+            lblAdSoyad.Text = Oturum.Aktif.AdSoyad;
+            avatar.Text = Avatar.BasHarfler(Oturum.Aktif.AdSoyad);
+            avatar.Invalidate();
         }
 
         /// <summary>Kartları alt alta, ortalanmış ve en çok 1040 px genişlikte dizer.</summary>
@@ -64,9 +84,17 @@ namespace SigortaPoliceYonetimi.Forms
         {
             KartPanel k = new KartPanel { Height = 158 };
             Kullanici u = Oturum.Aktif;
-            k.Controls.Add(new Avatar(u == null ? "?" : u.AdSoyad, 64) { Location = new Point(22, 26) });
+            avatar = new Avatar(u == null ? "?" : u.AdSoyad, 64) { Location = new Point(22, 26) };
+            k.Controls.Add(avatar);
             const int x = 110, sutun = 220;
-            Bilgi(k, "Ad soyad", u == null ? "-" : u.AdSoyad, x, 26);
+            lblAdSoyad = Bilgi(k, "Ad soyad", u == null ? "-" : u.AdSoyad, x, 26);
+            lblAdSoyad.AutoSize = false;   // uzun ad yandaki sütuna taşmasın
+            lblAdSoyad.AutoEllipsis = true;
+            lblAdSoyad.Size = new Size(sutun - 12, 22);
+            BaglantiYazisi lnkAd = new BaglantiYazisi("Düzenle", "Düzenle") { Name = "lnkAdDuzenle", AccessibleName = "Ad ve soyadı düzenle", Font = Tema.Yazi, BackColor = Tema.Yuzey, AutoSize = true };
+            lnkAd.Location = new Point(x + 60, 26);
+            lnkAd.LinkClicked += (s, e) => AdiDuzenle();
+            k.Controls.Add(lnkAd);
             Bilgi(k, "Kullanıcı adı", u == null ? "-" : u.KullaniciAdi, x + sutun, 26);
             Bilgi(k, "Rol", u == null ? "-" : u.RolAdi, x + 2 * sutun, 26);
             lblEposta = Bilgi(k, "E-posta", "-", x, 88);
@@ -76,6 +104,20 @@ namespace SigortaPoliceYonetimi.Forms
             k.Controls.Add(rozetEposta);
             lblSonGiris = Bilgi(k, "Önceki giriş", "-", x + 2 * sutun, 88);
             return k;
+        }
+
+        private void AdiDuzenle()
+        {
+            try
+            {
+                using (AdDegistirForm f = new AdDegistirForm())
+                    if (f.ShowDialog(FindForm()) == DialogResult.OK) Mesaj.Bilgi(this, "Adınız güncellendi.");
+            }
+            catch (Exception ex)   // kayıtlı ad okunamadı
+            {
+                LogYazici.HataYaz(ex);
+                Mesaj.Hata(FindForm(), "Ad düzenlenemedi", "Veritabanı bağlantısını kontrol edip yeniden deneyin.");
+            }
         }
 
         /// <summary>Profil kartında başlık ve altında değer; değerin etiketini döndürür.</summary>
@@ -89,7 +131,7 @@ namespace SigortaPoliceYonetimi.Forms
 
         private KartPanel GuvenlikKarti()
         {
-            KartPanel k = new KartPanel { Height = 340 };
+            KartPanel k = new KartPanel { Height = 412 };
             k.Controls.Add(KartBasligi("Giriş ve güvenlik"));
 
             rozetGoogle = new Rozet("Bağlı değil", Tema.HataZemini, Tema.Hata);
@@ -118,13 +160,54 @@ namespace SigortaPoliceYonetimi.Forms
             Button btnGecmis = Buton("btnGirisGecmisi", "Göster", 96);
             btnGecmis.Click += (s, e) => { using (GirisGecmisiForm f = new GirisGecmisiForm()) f.ShowDialog(FindForm()); };
             Satir(k, 268, Tema.Ikon.Takvim, "Giriş geçmişi", "Son girişleriniz ve reddedilen denemeler.", null, btnGecmis);
+
+            // Çerçeve kutudan taştığı için satıra, çerçeve boyundaki boş panelin içinde konur
+            Panel yer = new Panel { Size = new Size(150, 34), Anchor = AnchorStyles.Top | AnchorStyles.Right, BackColor = Tema.Yuzey };
+            cmbKilit = new ComboBox { Name = "cmbKilit", DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Boşta kalınca kilitleme süresi", Enabled = false };
+            foreach (int dk in kilitSureleri) cmbKilit.Items.Add(SureYazisi(dk));
+            yer.Controls.Add(cmbKilit);
+            KutuCercevesi.Ekle(cmbKilit);
+            cmbKilit.SetBounds(KutuCercevesi.PayX, (34 - cmbKilit.Height) / 2, 150 - 2 * KutuCercevesi.PayX, cmbKilit.Height);
+            cmbKilit.MouseWheel += (s, e) => { if (!cmbKilit.DroppedDown) ((HandledMouseEventArgs)e).Handled = true; };   // sayfa kaydırılırken süre değişmesin
+            cmbKilit.SelectionChangeCommitted += KilitSuresi_Secildi;
+            Satir(k, 340, Tema.Ikon.Kilit, "Boşta kalınca ekranı kilitle",
+                "Bilgisayar bu süre kullanılmazsa şifreniz istenir. Hemen kilitlemek için Ctrl+L.", null, yer);
             return k;
+        }
+
+        private static string SureYazisi(int dakika) { return dakika == 0 ? "Kapalı" : dakika + " dakika"; }
+
+        private void KilitSuresiGoster(int dakika)
+        {
+            if (!kilitSureleri.Contains(dakika))   // listede olmayan eski değer de doğru görünsün
+            {
+                kilitSureleri.Add(dakika);
+                cmbKilit.Items.Add(SureYazisi(dakika));
+            }
+            kayitliSure = dakika;
+            cmbKilit.SelectedIndex = kilitSureleri.IndexOf(dakika);
+            cmbKilit.Enabled = true;
+        }
+
+        private void KilitSuresi_Secildi(object sender, EventArgs e)
+        {
+            int dk = kilitSureleri[cmbKilit.SelectedIndex];
+            if (dk == kayitliSure || Oturum.Aktif == null) return;
+            if (!ListeBicimi.Calistir(this, "Kilit süresi kaydedilemedi", () => hesap.BostaKilitAyarla(Oturum.Aktif.KullaniciId, dk)))
+            {
+                KilitSuresiGoster(kayitliSure);
+                return;
+            }
+            kayitliSure = dk;
+            AnaForm ana = TopLevelControl as AnaForm;
+            if (ana != null) ana.KilitSuresiAyarla(dk);
+            Mesaj.Bilgi(this, dk == 0 ? "Boşta kalınca ekran kilitlenmeyecek." : "Bilgisayar " + dk + " dakika kullanılmazsa ekran kilitlenecek.");
         }
 
         private KartPanel UygulamaKarti()
         {
             bool yonetici = Oturum.Aktif != null && Oturum.Aktif.Rol == KullaniciRolu.Yonetici;
-            KartPanel k = new KartPanel { Height = yonetici ? 196 : 124 };
+            KartPanel k = new KartPanel { Height = yonetici ? 340 : 124 };
             k.Controls.Add(KartBasligi("Uygulama"));
             Button btnHakkinda = Buton("btnHakkinda", "Hakkında", 110);
             btnHakkinda.Click += (s, e) => BilgiPenceresi("Sigorta360 · Sürüm " + AnaForm.Surum,
@@ -136,6 +219,18 @@ namespace SigortaPoliceYonetimi.Forms
                 Button btnAnahtar = Buton("btnTcAnahtar", "Yedek al", 110);
                 btnAnahtar.Click += (s, e) => { using (TcAnahtarForm f = new TcAnahtarForm(false, null)) f.ShowDialog(FindForm()); };
                 Satir(k, 124, Tema.Ikon.Kilit, "TC şifreleme anahtarı", "Bilgisayar bozulursa TC'ler yalnız bu yedekle açılır.", null, btnAnahtar);
+
+                Button btnYedek = Buton("btnVeritabaniYedegi", "Yedek al", 110);
+                btnYedek.Click += (s, e) => { using (YedekForm f = new YedekForm()) f.ShowDialog(FindForm()); };
+                Satir(k, 196, Tema.Ikon.Kaydet, "Veritabanı yedeği", "Bütün kayıtların kopyasını alır. Dosyayı USB bellek gibi ayrı bir yere de kopyalayın.", null, btnYedek);
+
+                Button btnYz = Buton("btnYzAnahtar", GeminiAnahtari.Var ? "Değiştir" : "Anahtarı gir", 130);
+                btnYz.Click += (s, e) =>
+                {
+                    using (YzAnahtarForm f = new YzAnahtarForm()) f.ShowDialog(FindForm());
+                    btnYz.Text = GeminiAnahtari.Var ? "Değiştir" : "Anahtarı gir";
+                };
+                Satir(k, 268, Tema.Ikon.Ayar, "Yapay zeka (Gemini)", "Hasar fotoğrafının ön analizi için Google AI Studio anahtarı.", null, btnYz);
             }
             return k;
         }
@@ -190,7 +285,7 @@ namespace SigortaPoliceYonetimi.Forms
 
         /// <summary>Kart içinde bir satır: ikon kutusu, başlık + açıklama, sağda rozet ve buton.</summary>
         private static void Satir(KartPanel k, int y, char ikon, string baslik, string aciklama,
-                                  Rozet rozet, Button buton, Color? ikonZemin = null, Color? baslikRengi = null)
+                                  Rozet rozet, Control buton, Color? ikonZemin = null, Color? baslikRengi = null)
         {
             k.Controls.Add(new IkonKutusu(ikon, ikonZemin ?? Tema.BasariZemini, baslikRengi ?? Tema.Ana, 42) { Location = new Point(22, y + 6) });
             k.Controls.Add(new Label
@@ -239,6 +334,8 @@ namespace SigortaPoliceYonetimi.Forms
                 string cihaz;
                 string adres = kullanicilar.BagliTelefon(id, out cihaz);
                 RozetAyarla(rozetTelefon, adres != null, adres != null ? "Bağlı" : "Bağlı değil");
+
+                KilitSuresiGoster(hesap.BostaKilitDakika(id));
 
                 lblVeritabani.Text = "Veritabanı bağlı · NYP dersi final projesi";
                 lblVeritabani.ForeColor = Tema.IkincilMetin;

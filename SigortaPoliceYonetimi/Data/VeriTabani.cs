@@ -114,6 +114,7 @@ namespace SigortaPoliceYonetimi.Data
                      AND COL_LENGTH(N'dbo.Kullanicilar', N'SilmeIstegiTarihi') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Kullanicilar', N'KayitTarihi') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Policeler', N'YapimYili') IS NOT NULL
+                     AND COL_LENGTH(N'dbo.Hasarlar', N'YzKaynak') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Musteriler', N'TcSifreli') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Musteriler', N'TcOzet') IS NOT NULL
                      AND OBJECT_ID(N'dbo.Onaylar', N'U') IS NOT NULL

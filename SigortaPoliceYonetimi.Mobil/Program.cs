@@ -57,7 +57,7 @@ app.Use(async (c, sonraki) =>
         {
             KullaniciHatasi => (400, ex.Message),
             BadHttpRequestException { StatusCode: 413 } => (413, Veri.CokBuyukMesaji),
-            BadHttpRequestException or InvalidDataException => (400, "Gönderilen bilgiler okunamadı. Sayfayı yenileyip tekrar deneyin."),
+            BadHttpRequestException or InvalidDataException or IOException => (400, "Gönderilen bilgiler okunamadı. Sayfayı yenileyip tekrar deneyin."),
             SqlException s when s.Class >= 17 || s.Number is -2 or 4060 or 18456
                 => (503, "Bilgisayardaki kayıtlara şu an ulaşılamıyor. Biraz sonra tekrar deneyin."),
             _ => (500, "Beklenmeyen bir sorun oluştu. Tekrar deneyin.")
@@ -141,7 +141,7 @@ app.MapPost("/api/qr/{token}/foto", async (string token, HttpContext c, Veri ver
     var form = await FormOku(c);
     int adet = await veri.QrFotografEkleAsync(token, form.Files.GetFiles("fotograflar"));
     return Results.Ok(new { adet });
-}).DisableAntiforgery();
+}).RequireRateLimiting(DenemeSiniri).DisableAntiforgery();
 
 app.Run();
 

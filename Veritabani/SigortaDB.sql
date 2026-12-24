@@ -276,6 +276,10 @@ CREATE TABLE dbo.Hasarlar
     YzHasarTuru     NVARCHAR(50)  NULL,
     YzSiddet        NVARCHAR(10)  NULL,
     YzTahminiTutar  DECIMAL(12,2) NULL,
+    YzOzet          NVARCHAR(500) NULL,
+    YzUyari         NVARCHAR(300) NULL,
+    YzTarih         DATETIME      NULL,               -- boşsa değerler örnek veridir
+    YzKaynak        NVARCHAR(30)  NULL,               -- analizi yapan (Gemini…)
     KararNotu       NVARCHAR(500) NULL,
     BildirimKaynagi NVARCHAR(10)  NOT NULL CONSTRAINT DF_Hasarlar_Kaynak DEFAULT (N'Masaustu'),  -- Masaustu / Telefon
 
@@ -430,6 +434,7 @@ CREATE INDEX IX_Policeler_Bitis ON dbo.Policeler(BitisTarihi, Durum);
 CREATE INDEX IX_Hasarlar_PoliceId ON dbo.Hasarlar(PoliceId, Durum);
 CREATE INDEX IX_HasarFotograflari_HasarId ON dbo.HasarFotograflari(HasarId);
 CREATE INDEX IX_Loglar_Kullanici ON dbo.Loglar(KullaniciId, Tarih);
+CREATE INDEX IX_Loglar_Tarih ON dbo.Loglar(Tarih DESC, LogId DESC) INCLUDE (KullaniciId, Islem);
 CREATE INDEX IX_DogrulamaKodlari_Kullanici ON dbo.DogrulamaKodlari(KullaniciId, Amac, Kullanildi);
 GO
 

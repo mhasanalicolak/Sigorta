@@ -248,7 +248,7 @@ namespace SigortaPoliceYonetimi.Forms
         {
             int kalan = (int)Math.Ceiling((bitis - DateTime.UtcNow).TotalSeconds);
             if (kalan <= 0) sayac.Stop();
-            lblSure.Text = "Yeni kodu " + kalan + " saniye sonra isteyebilirsiniz.";
+            lblSure.Text = "Yeni kodu " + KodBeklemeException.SureYazisi(kalan) + " sonra isteyebilirsiniz.";
             lblSure.Visible = kalan > 0;
             lnkYeniden.Visible = kalan <= 0;
         }

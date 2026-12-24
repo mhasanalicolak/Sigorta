@@ -13,8 +13,9 @@ kopya() {
 }
 test() {   # $1: test adı, $2: veritabanı harfi
   cp "$KOK/Testler/$1.cs" "$CAL/"
-  (cd "$CAL" && "$CSC" -nologo -out:$1.exe -r:SigortaPoliceYonetimi.exe -r:System.Data.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Configuration.dll $1.cs | grep error)
-  sed -e "s/Initial Catalog=[A-Za-z_]*;/Initial Catalog=SigortaDB_Test$2;/" -e "s|<appSettings>.*</appSettings>|<appSettings/>|" -e "s|<appSettings[^>]*>|<appSettings><add key=\"TcAnahtarYolu\" value=\"$ANAHTAR\" /></appSettings>|" "$UYG/SigortaPoliceYonetimi.exe.config" > "$CAL/$1.exe.config"
+  (cd "$CAL" && "$CSC" -nologo -out:$1.exe -r:SigortaPoliceYonetimi.exe -r:System.Data.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Configuration.dll -r:System.Net.Http.dll -r:System.Web.Extensions.dll $1.cs | grep error)
+  sed -e "s/Initial Catalog=[A-Za-z_]*;/Initial Catalog=SigortaDB_Test$2;/" -e "s|<appSettings>.*</appSettings>|<appSettings/>|" -e "s|<appSettings[^>]*>|<appSettings><add key=\"TcAnahtarYolu\" value=\"$ANAHTAR\" /><add key=\"GeminiAnahtarYolu\" value=\"$ANAHTAR.gemini\" /></appSettings>|" "$UYG/SigortaPoliceYonetimi.exe.config" > "$CAL/$1.exe.config"
   kopya $2 && echo "$1: $(cd "$CAL" && timeout 90 ./$1.exe | grep -E 'KALDI  |^KALDI|geçti|GEÇTİ,|ÖZET' | tail -4 | tr '\n' ' ')"
 }
-(test test_kurallar A; test test_kimlik A) & (test test_hesap B; test test_tc B) & test test_odeme C & test test_bildirim D & test test_musteri E & wait
+(test test_kurallar A; test test_kimlik A; test test_guvenlik A) & (test test_hesap B; test test_tc B; test test_yonetim B) &
+(test test_odeme C; test test_oturum C) & (test test_bildirim D; test test_yz D) & test test_musteri E & wait

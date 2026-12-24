@@ -738,7 +738,10 @@ namespace SigortaPoliceYonetimi.Forms
         public static string HataMetni(Exception ex)
         {
             if (ex is System.Data.SqlClient.SqlException)
-                return "Veritabanına ulaşılamadı ya da işlem tamamlanamadı. Bağlantıyı kontrol edip yeniden deneyin.\n\nAyrıntı: " + ex.Message;
+            {
+                LogYazici.HataYaz(ex);   // sunucu, tablo ve kullanıcı adları ekranda gösterilmez
+                return "Veritabanına ulaşılamadı ya da işlem tamamlanamadı. Bağlantıyı kontrol edip yeniden deneyin.";
+            }
             return ex is ArgumentException ? ex.Message.Split('\r', '\n')[0] : ex.Message;
         }
 

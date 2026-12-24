@@ -106,6 +106,7 @@ namespace SigortaPoliceYonetimi.Data
         /// </summary>
         public DataTable MusteriOdemeleri(int musteriId)
         {
+            Oturum.YetkiIste(KullaniciRolu.Acente, KullaniciRolu.HasarUzmani, KullaniciRolu.Musteri);
             if (Oturum.MusteriMi && Oturum.Aktif.MusteriId != musteriId)
                 throw new UnauthorizedAccessException("Yalnızca kendi ödemelerinizi görebilirsiniz.");
 

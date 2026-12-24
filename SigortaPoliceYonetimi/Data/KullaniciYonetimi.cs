@@ -168,7 +168,7 @@ namespace SigortaPoliceYonetimi.Data
 
         /// <summary>
         /// Yeni personel hesabı açar, numarasını döndürür. E-posta doğrulanmamış yazılır: yanlış yazılan adresin sahibi
-        /// Google ile giremesin; kişi hesap ayarlarından Google hesabını bağlayınca doğrulanır.
+        /// Google ile giremesin; kişi hesap ayarlarından Google hesabını bağlayınca doğrulanır. İlk girişte kişiden yeni şifre istenir.
         /// </summary>
         public int Ekle(string kullaniciAdi, string ad, string soyad, string eposta, string rol, string sifre)
         {
@@ -179,8 +179,8 @@ namespace SigortaPoliceYonetimi.Data
             int id = 0;
             TekilIslem(b =>
             {
-                id = Convert.ToInt32(b.ExecuteScalar(@"INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, Ad, Soyad, Rol, Eposta, EpostaDogrulandi)
-                    OUTPUT inserted.KullaniciId VALUES (@kullanici, @ozet, @ad, @soyad, @rol, @eposta, 0)",
+                id = Convert.ToInt32(b.ExecuteScalar(@"INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, Ad, Soyad, Rol, Eposta, EpostaDogrulandi, SifreDegismeli)
+                    OUTPUT inserted.KullaniciId VALUES (@kullanici, @ozet, @ad, @soyad, @rol, @eposta, 0, 1)",
                     VeriTabani.Parametre("@kullanici", kullaniciAdi), VeriTabani.Parametre("@ozet", ozet),
                     VeriTabani.Parametre("@ad", Kullanici.AdDuzelt(ad)), VeriTabani.Parametre("@soyad", Kullanici.AdDuzelt(soyad)), VeriTabani.Parametre("@rol", rol),
                     VeriTabani.Parametre("@eposta", EpostaDuzelt(eposta))));
@@ -238,7 +238,7 @@ namespace SigortaPoliceYonetimi.Data
             });
         }
 
-        /// <summary>Kişiye yeni şifre verir, kilidi kaldırır ve bildirim bırakır. Yönetici kendi şifresini buradan değiştiremez.</summary>
+        /// <summary>Kişiye geçici şifre verir (ilk girişte değiştirmesi istenir), kilidi kaldırır ve bildirim bırakır. Yönetici kendi şifresini buradan değiştiremez.</summary>
         public void SifreSifirla(int kullaniciId, string yeniSifre)
         {
             Oturum.YetkiIste();
@@ -251,14 +251,15 @@ namespace SigortaPoliceYonetimi.Data
             vt.IslemIcinde(b =>
             {
                 KullaniciBilgisi k = Oku(b, kullaniciId);
-                b.ExecuteNonQuery("UPDATE Kullanicilar SET SifreHash = @ozet, HataliGirisSayisi = 0, KilitBitis = NULL WHERE KullaniciId = @id",
+                b.ExecuteNonQuery(@"UPDATE Kullanicilar SET SifreHash = @ozet, SifreDegismeli = 1, HataliGirisSayisi = 0, KilitBitis = NULL
+                    WHERE KullaniciId = @id",
                     VeriTabani.Parametre("@ozet", ozet), VeriTabani.Parametre("@id", kullaniciId));
                 b.Logla("SifreSifirlandi", "Yönetici şifreyi sıfırladı: " + k.KullaniciAdi + ".");
             });
             try
             {
                 new BildirimIslemleri().Ekle(kullaniciId, "Hesap", "Şifreniz değişti",
-                    "Şifrenizi yönetici yeniledi. Hesap ayarlarından kendi belirlediğiniz bir şifreyle değiştirin.",
+                    "Şifrenizi yönetici yeniledi. Girişte kendi şifrenizi belirlemeniz istenir. Bu işlemi siz istemediyseniz yöneticinize başvurun.",
                     "Hesap ayarları", "SifreDegisti:" + DateTime.Now.ToString("yyyyMMddHHmmss"));
             }
             catch (SqlException ex) { LogYazici.HataYaz(ex); }   // şifre değişti; bildirim yazılamasa da iş tamamdır

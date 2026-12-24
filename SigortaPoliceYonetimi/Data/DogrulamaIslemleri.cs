@@ -10,9 +10,15 @@ namespace SigortaPoliceYonetimi.Data
         public int KalanSaniye { get; private set; }
 
         public KodBeklemeException(int kalanSaniye)
-            : base("Az önce bir kod istediniz. " + kalanSaniye + " saniye sonra yeni kod isteyebilirsiniz.")
+            : base((kalanSaniye > 120 ? "Bugün çok fazla kod istediniz. " : "Az önce bir kod istediniz. ") + SureYazisi(kalanSaniye) + " sonra yeni kod isteyebilirsiniz.")
         {
             KalanSaniye = kalanSaniye;
+        }
+
+        /// <summary>"45 saniye", "12 dakika", "3 saat" gibi (yukarı yuvarlanır).</summary>
+        public static string SureYazisi(int saniye)
+        {
+            return saniye <= 120 ? saniye + " saniye" : saniye <= 7200 ? (saniye + 59) / 60 + " dakika" : (saniye + 3599) / 3600 + " saat";
         }
     }
 
@@ -25,6 +31,8 @@ namespace SigortaPoliceYonetimi.Data
         protected readonly VeriTabani vt = new VeriTabani();
         public const string Kayit = "Kayit", SifreSifirla = "SifreSifirla";
         public const int GecerlilikDakika = 10, EnCokDeneme = 5, BeklemeSaniye = 60;
+        /// <summary>Bir hesap için 24 saatte üretilebilecek en çok kod (denemeyle tahmin ve e-posta yağdırma önlenir).</summary>
+        public const int GunlukKod = 5;
 
         /// <summary>
         /// Kod üretir, özetini saklar ve kodun kendisini döndürür (e-postayla gönderilir ya da test modunda gösterilir).
@@ -45,6 +53,13 @@ namespace SigortaPoliceYonetimi.Data
                     VeriTabani.Parametre("@bekle", BeklemeSaniye), VeriTabani.Parametre("@id", kullaniciId),
                     VeriTabani.Parametre("@amac", amac));
                 if (kalan != DBNull.Value && Convert.ToInt32(kalan) > 0) throw new KodBeklemeException(Convert.ToInt32(kalan));
+
+                // Son 24 saatte sınıra gelindiyse, en eskisinin üzerinden 24 saat geçene kadar beklenir
+                object gun = b.ExecuteScalar(@"SELECT CASE WHEN COUNT(*) >= @enCok THEN DATEDIFF(SECOND, GETDATE(), DATEADD(DAY, 1, MIN(OlusturmaTarihi))) END
+                    FROM (SELECT TOP (@enCok) OlusturmaTarihi FROM DogrulamaKodlari
+                          WHERE KullaniciId = @id AND Amac = @amac AND OlusturmaTarihi > DATEADD(DAY, -1, GETDATE()) ORDER BY OlusturmaTarihi DESC) k",
+                    VeriTabani.Parametre("@enCok", GunlukKod), VeriTabani.Parametre("@id", kullaniciId), VeriTabani.Parametre("@amac", amac));
+                if (gun != null && gun != DBNull.Value) throw new KodBeklemeException(Math.Max(1, Convert.ToInt32(gun)));
 
                 b.ExecuteNonQuery("UPDATE DogrulamaKodlari SET Kullanildi = 1 WHERE KullaniciId = @id AND Amac = @amac AND Kullanildi = 0",
                     VeriTabani.Parametre("@id", kullaniciId), VeriTabani.Parametre("@amac", amac));

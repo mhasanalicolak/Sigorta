@@ -71,7 +71,7 @@ namespace SigortaPoliceYonetimi
                 catch (Exception ex)
                 {
                     LogYazici.HataYaz(ex);
-                    Mesaj.Hata(null, "TC kimlik numaraları hazırlanamadı", "Uygulama güvenlik için açılmadı; kayıtlarınız değişmedi. Yeniden deneyin.\n\nAyrıntı: " + ex.Message);
+                    Mesaj.Hata(null, "TC kimlik numaraları hazırlanamadı", "Uygulama güvenlik için açılmadı; kayıtlarınız değişmedi. Yeniden deneyin; sürerse hata_log.txt dosyasına bakın.");
                     return false;
                 }
             }
@@ -98,6 +98,12 @@ namespace SigortaPoliceYonetimi
                     if (giris.ShowDialog() != DialogResult.OK) return;
                 }
 
+                if (!HesapTamamlandi())
+                {
+                    new KullaniciIslemleri().CikisYap();
+                    continue;
+                }
+
                 AnaForm ana;
                 string sayfa = null;
                 do
@@ -110,6 +116,26 @@ namespace SigortaPoliceYonetimi
                 new KullaniciIslemleri().CikisYap();   // çıkış logu yazılamasa da oturum kapanır
 
                 if (!ana.OturumKapatildi) return;
+            }
+        }
+
+        /// <summary>
+        /// Bütün giriş yollarının ortak son adımı: soyadı eksikse ya da şifreyi yönetici verdiyse kişi bunları tamamlamadan
+        /// ana pencere açılmaz. Vazgeçerse ya da bilgiler okunamazsa false.
+        /// </summary>
+        private static bool HesapTamamlandi()
+        {
+            try
+            {
+                EksikBilgi eksik = new HesapIslemleri().EksikBilgiler(Models.Oturum.KullaniciId ?? 0);
+                if (!eksik.Var) return true;
+                using (EksikBilgiForm f = new EksikBilgiForm(eksik)) return f.ShowDialog() == DialogResult.OK;
+            }
+            catch (Exception ex)
+            {
+                LogYazici.HataYaz(ex);
+                Mesaj.Hata(null, "Giriş tamamlanamadı", "Hesap bilgileriniz okunamadı. Veritabanı bağlantısını kontrol edip yeniden giriş yapın.");
+                return false;
             }
         }
 
