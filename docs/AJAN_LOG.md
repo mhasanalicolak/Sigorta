@@ -69,3 +69,4 @@ Ana oturumun (Opus) yaptıkları: [`GUNLUK.md`](GUNLUK.md).
 | 2026-12-24 | Ajan B (Opus 5.6) | S1 işlem kayıtları, S2 veritabanı yedeği | Süzgeçli ve sayfalı kayıt sayfası, doğrulamalı yedek penceresi, test_yonetim.cs | 57 test; ekranda denendi |
 | 2026-12-24 | Ajan C (Opus 5.6) | H1/S3 zorunlu adım, S4 boşta kilit, S5 ad düzenleme | Kilit, zorunlu adım ve ad pencereleri, test_oturum.cs | 76 test; gerçek programda Esc, Alt+F4, yarım form ve boşta kilit denendi |
 | 2026-12-25 | Ana oturum (Opus 5.6) | Yapay zeka ön analizi, birleştirme, güvenlik düzeltmeleri | YZ kodu ve test_yz.cs (sahte yanıtlar), 11 bulgunun düzeltilmesi, ekran turları | 937/937; gerçek Gemini anahtarıyla denenmedi |
+| 2026-12-25 | Fable (danışman) | Kurulum öncesi son kontrol | Kilidi dosya/onay penceresi açıkken deneme, Gemini anahtar penceresini deneme, kurulum tuzakları | İkisi de gerçek ekranda denendi ve geçti; küçük metin düzeltmeleri yapıldı |

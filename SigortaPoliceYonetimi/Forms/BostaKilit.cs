@@ -97,7 +97,7 @@ namespace SigortaPoliceYonetimi.Forms
             // Şifre
             txtSifre = KutuEkle(pnlSifre, "Şifreniz", Ic, 0, IcGen, 50, 0);
             txtSifre.Name = "txtSifre";
-            txtSifre.UseSystemPasswordChar = true;
+            SifreGoster.Ekle(txtSifre);
             txtSifre.KeyDown += (s, e) =>
             {
                 // AcceptButton değil: Windows'un kendi dosya penceresi açıkken kilitlenirse o çalışmaz, bu çalışır

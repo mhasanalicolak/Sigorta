@@ -70,7 +70,7 @@ namespace SigortaPoliceYonetimi.Forms
             YaziEkle(p, "En az 8 karakter; harf ve rakam içermeli.", AltYazi, Tema.IkincilMetin, 10, 0, 380);
             txtSifre = KutuEkle(p, "Yeni şifre", 10, 36, 380, 50, 0);
             txtSifre2 = KutuEkle(p, "Yeni şifre (tekrar)", 10, 36 + SatirBoyu, 380, 50, 1);
-            txtSifre.UseSystemPasswordChar = txtSifre2.UseSystemPasswordChar = true;
+            SifreGoster.Ekle(txtSifre, txtSifre2);
             btnDegistir = DugmeEkle(p, "Şifreyi değiştir", 10, 42 + 2 * SatirBoyu, 380, 2, true);
             btnDegistir.Click += btnDegistir_Click;
 
@@ -117,7 +117,7 @@ namespace SigortaPoliceYonetimi.Forms
                 else
                 {
                     lblKodAciklama.Text = "Adres bir müşteri hesabına aitse kod aşağıda görünür; görünmüyorsa adresi kontrol edin ya da "
-                        + "1 dakika sonra yeniden isteyin. Personel şifresini yönetici sıfırlar.";
+                        + "1 dakika sonra yeniden isteyin (günde en çok " + DogrulamaIslemleri.GunlukKod + " kod). Personel şifresini yönetici sıfırlar.";
                     alan.TestNotu("TEST MODU – e-posta ayarı yapılmadığı için " + (testKodu == null
                         ? "kod ekranda gösterilir. Bu adres için gösterilecek kod yok." : "kod burada gösteriliyor: " + testKodu));
                 }

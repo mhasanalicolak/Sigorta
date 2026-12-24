@@ -50,7 +50,7 @@ namespace SigortaPoliceYonetimi.Forms
                 txtYeni2 = KutuEkle(this, "Yeni şifre (tekrar)", 30, y + SatirBoyu, 380, 50, sekme++);
                 txtYeni.Name = "txtYeni";
                 txtYeni2.Name = "txtYeni2";
-                txtYeni.UseSystemPasswordChar = txtYeni2.UseSystemPasswordChar = true;
+                SifreGoster.Ekle(txtYeni, txtYeni2);
                 y += 2 * SatirBoyu;
             }
             Button btnKaydet = DugmeEkle(this, "Kaydet ve devam et", 30, y + 6, 380, sekme++, true);

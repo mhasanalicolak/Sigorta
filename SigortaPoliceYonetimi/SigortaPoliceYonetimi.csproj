@@ -65,6 +65,7 @@
     <Compile Include="Data\IHasarAnalizci.cs" />
     <Compile Include="Data\GeminiAnalizci.cs" />
     <Compile Include="Data\YzIslemleri.cs" />
+    <Compile Include="Forms\SifreGoster.cs"><SubType>Component</SubType></Compile>
     <Compile Include="Forms\YzAnahtarForm.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Forms\YzSonucForm.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Data\IslemKayitlari.cs" />

@@ -32,12 +32,12 @@ namespace SigortaPoliceYonetimi.Forms
                 Tema.Yazi, Tema.IkincilMetin, 30, 62, 380);
             l.Height = 52;
             txtParola = KutuEkle(this, yukle ? "Yedeğin parolası" : "Parola (en az 8 karakter)", 30, 122, 380, 100, 0);
-            txtParola.UseSystemPasswordChar = true;
+            SifreGoster.Ekle(txtParola);
             int y = 122 + SatirBoyu;
             if (!yukle)
             {
                 txtParola2 = KutuEkle(this, "Parola (tekrar)", 30, y, 380, 100, 1);
-                txtParola2.UseSystemPasswordChar = true;
+                SifreGoster.Ekle(txtParola2);
                 y += SatirBoyu;
             }
             Button btn = DugmeEkle(this, yukle ? "Yedek dosyasını seç" : "Yedeği kaydet", 30, y + 6, 380, 2, true);

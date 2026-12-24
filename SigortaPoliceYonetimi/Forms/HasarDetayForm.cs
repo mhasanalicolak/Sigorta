@@ -437,8 +437,7 @@ namespace SigortaPoliceYonetimi.Forms
             if (yzSonucu == null) lblYz.Text = "Yapay zeka ön analizi: henüz yapılmadı.";
             else if (yz["YzSiddet"] == DBNull.Value) lblYz.Text = "Yapay zeka ön analizi: fotoğrafta hasar görülemedi.";
             else lblYz.Text = "Yapay zeka önerisi" + (yz["YzTarih"] == DBNull.Value ? " (örnek)" : "") + ": " + yz["YzHasarTuru"] + "  ·  " + HasarAnalizi.SiddetAdi(yz["YzSiddet"].ToString())
-                + (yz["YzTahminiTutar"] == DBNull.Value ? "" : "  ·  yaklaşık " + new Prim(Convert.ToDecimal(yz["YzTahminiTutar"])))
-                + (yz["YzUyari"] == DBNull.Value ? "" : "  ·  uyarı var");
+                + (yz["YzUyari"] == DBNull.Value ? "" : "  ·  uyarı var");   // tutar ve özet ayrıntıda; satır taşmasın
         }
 
         /// <summary>Sonuç varsa gösterir (karar bekleyen hasarda yeniden analiz de önerilir), yoksa analizi başlatır.</summary>
@@ -454,6 +453,11 @@ namespace SigortaPoliceYonetimi.Forms
             if (lstFotograflar.Items.Count == 0)
             {
                 Mesaj.Uyari(this, "Fotoğraf yok", "Analiz için önce hasara bir fotoğraf ekleyin.");
+                return;
+            }
+            if (!GeminiAnahtari.Var)
+            {
+                Mesaj.Uyari(this, "Yapay zeka ayarlanmamış", "Yönetici, Hesap ayarları sayfasındaki Uygulama bölümünden Gemini anahtarını girmeli. Analiz olmadan da karar verebilirsiniz.");
                 return;
             }
             YzIslemleri yz = new YzIslemleri();

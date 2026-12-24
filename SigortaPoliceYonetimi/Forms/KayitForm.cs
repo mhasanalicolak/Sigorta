@@ -51,7 +51,7 @@ namespace SigortaPoliceYonetimi.Forms
             y += SatirBoyu;
             txtSifre = KutuEkle(pnlForm, "Şifre", x, y, yarim, 50, 4);
             txtSifre2 = KutuEkle(pnlForm, "Şifre (tekrar)", sag, y, yarim, 50, 5);
-            txtSifre.UseSystemPasswordChar = txtSifre2.UseSystemPasswordChar = true;
+            SifreGoster.Ekle(txtSifre, txtSifre2);
             y += SatirBoyu;
             YaziEkle(pnlForm, "En az 8 karakter; harf ve rakam içermeli.", Tema.Yazi, Tema.IkincilMetin, x, y, Sutun);
 

@@ -21,7 +21,10 @@
       <label for="kullaniciAdi">Kullanıcı adı veya e-posta</label>
       <input id="kullaniciAdi" autocapitalize="none" autocomplete="username" required>
       <label for="sifre">Şifre</label>
-      <input id="sifre" type="password" autocomplete="current-password" required>
+      <div class="sifre-kutu">
+        <input id="sifre" type="password" autocomplete="current-password" required>
+        <button type="button" class="goster" id="goster" aria-pressed="false" aria-controls="sifre">Göster</button>
+      </div>
       <div class="hata" id="hata"></div>
       <button type="submit" id="btn" disabled>Bilgisayarda oturum aç</button>
     </form>
@@ -34,6 +37,13 @@
   <script src="/ortak.js"></script>
   <script>
     const token = tokenAl();
+    const sifreGoster = (acik) => {
+      $("#sifre").type = acik ? "text" : "password";
+      $("#goster").textContent = acik ? "Gizle" : "Göster";
+      $("#goster").setAttribute("aria-pressed", acik);
+    };
+    $("#goster").addEventListener("click", () => sifreGoster($("#sifre").type === "password"));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) sifreGoster(false); });
     const kapat = (mesaj) => { $("#hata").textContent = mesaj; $("#btn").disabled = true; };
     getir("/api/qr/" + encodeURIComponent(token)).then((qr) => {
       if (qr.amac !== "Giris") kapat("Geçersiz QR kodu.");

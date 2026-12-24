@@ -19,7 +19,7 @@ namespace SigortaPoliceYonetimi.Forms
             YaziEkle(this, "Google AI Studio'dan (aistudio.google.com) aldığınız anahtarı yapıştırın. Anahtar yalnız bu bilgisayarda şifreli saklanır; "
                 + "kimseyle paylaşmayın.", Tema.Yazi, Tema.IkincilMetin, 30, 62, 400).Height = 52;
             txtAnahtar = KutuEkle(this, var ? "Yeni anahtar (kayıtlı bir anahtar var)" : "Anahtar", 30, 122, 400, 200, 0);
-            txtAnahtar.UseSystemPasswordChar = true;
+            SifreGoster.Ekle(txtAnahtar);
             int y = 128 + SatirBoyu;
             Button kaydet = DugmeEkle(this, "Kaydet", 30, y, 400, 1, true);
             kaydet.Click += (s, e) =>

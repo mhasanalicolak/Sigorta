@@ -22,7 +22,7 @@ namespace SigortaPoliceYonetimi.Forms
             txtEski = KutuEkle(this, "Şu anki şifre", 30, 96, 380, 50, 0);
             txtYeni = KutuEkle(this, "Yeni şifre", 30, 96 + SatirBoyu, 380, 50, 1);
             txtYeni2 = KutuEkle(this, "Yeni şifre (tekrar)", 30, 96 + 2 * SatirBoyu, 380, 50, 2);
-            foreach (TextBox t in new[] { txtEski, txtYeni, txtYeni2 }) t.UseSystemPasswordChar = true;
+            SifreGoster.Ekle(txtEski, txtYeni, txtYeni2);
             Button btn = DugmeEkle(this, "Şifreyi değiştir", 30, 102 + 3 * SatirBoyu, 380, 3, true);
             btn.Click += Degistir_Click;
             AcceptButton = btn;
