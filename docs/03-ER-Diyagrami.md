@@ -110,9 +110,9 @@ erDiagram
         decimal TalepTutari
         decimal OnaylananTutar
         nvarchar Durum "Beklemede | Onaylandi | Reddedildi"
-        nvarchar YzHasarTuru "Yapay zeka (planlanan)"
+        nvarchar YzHasarTuru "Yapay zeka önerisi"
         nvarchar YzSiddet "Hafif | Orta | Agir"
-        decimal YzTahminiTutar "Yapay zeka (planlanan)"
+        decimal YzTahminiTutar "Yapay zeka önerisi"
         nvarchar KararNotu
         nvarchar BildirimKaynagi "Masaustu | Telefon"
     }
@@ -202,7 +202,7 @@ erDiagram
 | `SigortaTurleri` | Sigorta türleri ve poliçe no ön ekleri | 3 |
 | `PrimTarifeleri` | Prim hesabında kullanılan oran, tavan prim ve katsayılar | 44 |
 | `Policeler` | Kasko / Trafik / Konut poliçeleri (**Tur** sütunlu) | 10 |
-| `Hasarlar` | Poliçeye bağlı hasar bildirimleri; yapay zeka alanları (`Yz*`) hazır, şimdilik yalnız örnek veriyle dolu | 4 |
+| `Hasarlar` | Poliçeye bağlı hasar bildirimleri; yapay zeka ön analizi `Yz*` alanlarındadır | 4 |
 | `HasarFotograflari` | Telefondan / masaüstünden yüklenen hasar fotoğrafları | 4 |
 | `QrOturumlari` | Telefonla giriş ve fotoğraf ekleme için kısa süreli QR kayıtları | – |
 | `Odemeler` | Alınan prim ödemeleri | 14 |

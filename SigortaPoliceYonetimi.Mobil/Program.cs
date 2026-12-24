@@ -14,7 +14,7 @@ using SigortaPoliceYonetimi.Mobil;
 //   /q/{token}      masaüstündeki QR ile girişi telefondan onaylar
 //   /foto/{token}   masaüstündeki QR ile mevcut hasara fotoğraf ekler
 
-const string DenemeSiniri = "deneme";
+const string DenemeSiniri = "deneme", YuklemeSiniri = "yukleme";
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(builder.Configuration["Adres"] ?? "http://0.0.0.0:5080");
@@ -28,6 +28,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(DenemeSiniri, c => RateLimitPartition.GetSlidingWindowLimiter(
         c.Connection.RemoteIpAddress?.ToString() ?? "",
         _ => new SlidingWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(10), SegmentsPerWindow = 10 }));
+    // Fotoğraf yükleme ayrı sayılır: fotoğraf gönderen kişi giriş hakkını harcamasın
+    o.AddPolicy(YuklemeSiniri, c => RateLimitPartition.GetSlidingWindowLimiter(
+        c.Connection.RemoteIpAddress?.ToString() ?? "",
+        _ => new SlidingWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10), SegmentsPerWindow = 10 }));
     o.OnRejected = async (r, iptal) =>
     {
         r.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -141,7 +145,7 @@ app.MapPost("/api/qr/{token}/foto", async (string token, HttpContext c, Veri ver
     var form = await FormOku(c);
     int adet = await veri.QrFotografEkleAsync(token, form.Files.GetFiles("fotograflar"));
     return Results.Ok(new { adet });
-}).RequireRateLimiting(DenemeSiniri).DisableAntiforgery();
+}).RequireRateLimiting(YuklemeSiniri).DisableAntiforgery();
 
 app.Run();
 

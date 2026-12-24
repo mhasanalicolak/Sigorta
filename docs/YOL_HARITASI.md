@@ -42,10 +42,10 @@ Sıra ve kapsam değişebilir; ad, renk ve logo geçicidir.
 - ✅ **Kullanıcı yönetimi:** Yönetici personel hesabı açar, rol verir, hesabı kapatır, kilidi kaldırır, şifre sıfırlar.
 
 ## Sonra (karar bekleyenler)
-- **Yapay zeka özelliği** (hocanın şartı): Hasar fotoğrafı ön analizi; veritabanında alanları hazır, dolduran kod henüz yok.
+- ✅ **Yapay zeka ön analizi** (hocanın şartı): Gemini ile hasar fotoğrafı (gerçek anahtarla deneme bekliyor).
 - **Başka firmadan alınan poliçelerin takibi** ("Ekle" kartı).
 - **Telefondan kayıt ve müşteri paneli** (mobil).
-- **Veritabanı yedeği alma** düğmesi.
+- ✅ **Veritabanı yedeği alma** düğmesi.
 - **Sayfalama:** Listeler veri büyüdükçe 50/100'erli sayfalarla yüklenir (canlı kullanımda gerekecek; ayrıntı: [`PERFORMANS.md`](PERFORMANS.md)).
 
 - **Parmak izi ile giriş**, **hasar uzmanının sahada telefon kullanması**.
