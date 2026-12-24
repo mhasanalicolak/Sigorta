@@ -99,12 +99,14 @@ namespace SigortaPoliceYonetimi.Data
         }
 
         /// <summary>
-        /// Guncelleme_03.sql bu veritabanında çalıştırılmış mı? Eksik sütun, tablo ya da tarife değeri varsa false.
+        /// Guncelleme_03.sql ve Guncelleme_04.sql bu veritabanında çalıştırılmış mı? Eksik sütun, tablo ya da tarife değeri varsa false.
         /// </summary>
         public bool SemaGuncel()
         {
             object sema = ExecuteScalar(@"
                 SELECT CASE WHEN COL_LENGTH(N'dbo.Kullanicilar', N'SifreHash') >= 200
+                     AND COL_LENGTH(N'dbo.Kullanicilar', N'Soyad') IS NOT NULL
+                     AND COL_LENGTH(N'dbo.Kullanicilar', N'BostaKilitDakika') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Kullanicilar', N'MusteriId') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Kullanicilar', N'EpostaDogrulandi') IS NOT NULL
                      AND COL_LENGTH(N'dbo.Kullanicilar', N'HataliGirisSayisi') IS NOT NULL

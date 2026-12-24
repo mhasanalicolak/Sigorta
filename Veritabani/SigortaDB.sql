@@ -58,7 +58,9 @@ CREATE TABLE dbo.Kullanicilar
     KullaniciId   INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Kullanicilar PRIMARY KEY,
     KullaniciAdi  NVARCHAR(30)  NOT NULL CONSTRAINT UQ_Kullanicilar_KullaniciAdi UNIQUE,
     SifreHash     VARCHAR(200)  NOT NULL,            -- PBKDF2 (örnek kullanıcılarda SHA-256; ilk girişte dönüşür)
-    AdSoyad       NVARCHAR(80)  NOT NULL,
+    Ad            NVARCHAR(80)  NOT NULL,
+    Soyad         NVARCHAR(50)  NOT NULL,            -- boşsa uygulama kişiden ister
+    AdSoyad       AS (RTRIM(Ad + N' ' + Soyad)),
     Rol           NVARCHAR(20)  NOT NULL
         CONSTRAINT CK_Kullanicilar_Rol CHECK (Rol IN (N'Acente', N'HasarUzmani', N'Yonetici', N'Musteri')),
     Aktif         BIT           NOT NULL CONSTRAINT DF_Kullanicilar_Aktif DEFAULT (1),
@@ -70,7 +72,10 @@ CREATE TABLE dbo.Kullanicilar
     HataliGirisSayisi INT       NOT NULL CONSTRAINT DF_Kullanicilar_HataliGiris DEFAULT (0),
     KilitBitis    DATETIME      NULL,              -- art arda hatalı girişte geçici kilit
     SilmeIstegiTarihi DATETIME  NULL,              -- "Hesabımı sil" isteği (veri silinmez)
-    KayitTarihi   DATETIME      NOT NULL CONSTRAINT DF_Kullanicilar_KayitTarihi DEFAULT (GETDATE())
+    KayitTarihi   DATETIME      NOT NULL CONSTRAINT DF_Kullanicilar_KayitTarihi DEFAULT (GETDATE()),
+    SifreDegismeli    BIT       NOT NULL CONSTRAINT DF_Kullanicilar_SifreDegismeli DEFAULT (0),  -- yönetici verdiği şifreyi kişi ilk girişte değiştirir
+    BostaKilitDakika  INT       NOT NULL CONSTRAINT DF_Kullanicilar_BostaKilit DEFAULT (30)      -- 0: boşta kilit kapalı
+        CONSTRAINT CK_Kullanicilar_BostaKilit CHECK (BostaKilitDakika BETWEEN 0 AND 240)
 );
 GO
 
@@ -434,10 +439,10 @@ GO
 
 /* ---- Kullanıcılar (demo şifresi hepsi için: 1234) ---- */
 SET IDENTITY_INSERT dbo.Kullanicilar ON;
-INSERT INTO dbo.Kullanicilar (KullaniciId, KullaniciAdi, SifreHash, AdSoyad, Rol) VALUES
-(1, N'acente',  CONVERT(CHAR(64), HASHBYTES('SHA2_256', '1234'), 2), N'Selin Acar',    N'Acente'),
-(2, N'uzman',   CONVERT(CHAR(64), HASHBYTES('SHA2_256', '1234'), 2), N'Murat Ekinci',  N'HasarUzmani'),
-(3, N'yonetici',CONVERT(CHAR(64), HASHBYTES('SHA2_256', '1234'), 2), N'Deniz Korkmaz', N'Yonetici');
+INSERT INTO dbo.Kullanicilar (KullaniciId, KullaniciAdi, SifreHash, Ad, Soyad, Rol) VALUES
+(1, N'acente',  CONVERT(CHAR(64), HASHBYTES('SHA2_256', '1234'), 2), N'Selin', N'Acar',    N'Acente'),
+(2, N'uzman',   CONVERT(CHAR(64), HASHBYTES('SHA2_256', '1234'), 2), N'Murat', N'Ekinci',  N'HasarUzmani'),
+(3, N'yonetici',CONVERT(CHAR(64), HASHBYTES('SHA2_256', '1234'), 2), N'Deniz', N'Korkmaz', N'Yonetici');
 SET IDENTITY_INSERT dbo.Kullanicilar OFF;
 GO
 

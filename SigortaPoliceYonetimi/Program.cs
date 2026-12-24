@@ -30,8 +30,8 @@ namespace SigortaPoliceYonetimi
             bool? guncel = VeritabaniGuncelMi();
             if (guncel == false)
             {
-                Mesaj.Hata(null, "Veritabanı güncellenmeli", "Veritabanı 1.0 sürümü için güncellenmeli: Veritabani\\Guncelleme_03.sql\n\n"
-                    + "Bu dosyayı SQL Server Management Studio'da açıp SigortaDB veritabanında çalıştırın, sonra uygulamayı yeniden açın. Kayıtlarınız silinmez.");
+                Mesaj.Hata(null, "Veritabanı güncellenmeli", "Veritabanı 1.0 sürümü için güncellenmeli: Veritabani\\Guncelleme_03.sql ve Guncelleme_04.sql\n\n"
+                    + "Bu dosyaları sırayla SQL Server Management Studio'da açıp SigortaDB veritabanında çalıştırın, sonra uygulamayı yeniden açın. Kayıtlarınız silinmez.");
                 return;
             }
 

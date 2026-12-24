@@ -12,7 +12,10 @@ namespace SigortaPoliceYonetimi.Data
     {
         public int KullaniciId { get; internal set; }
         public string KullaniciAdi { get; internal set; }
-        public string AdSoyad { get; internal set; }
+        public string Ad { get; internal set; }
+        /// <summary>Eski kayıtlarda boş olabilir; kaydederken zorunludur.</summary>
+        public string Soyad { get; internal set; }
+        public string AdSoyad { get { return (Ad + " " + Soyad).Trim(); } }
         public string Eposta { get; internal set; }
         public string Rol { get; internal set; }
         public bool Aktif { get; internal set; }
@@ -85,13 +88,13 @@ namespace SigortaPoliceYonetimi.Data
 
         private static KullaniciBilgisi Oku(IslemBaglami b, int id)
         {
-            DataTable t = b.ExecuteQuery(@"SELECT KullaniciAdi, AdSoyad, Eposta, Rol, Aktif FROM Kullanicilar WITH (UPDLOCK)
+            DataTable t = b.ExecuteQuery(@"SELECT KullaniciAdi, Ad, Soyad, Eposta, Rol, Aktif FROM Kullanicilar WITH (UPDLOCK)
                 WHERE KullaniciId = @id", VeriTabani.Parametre("@id", id));
             if (t.Rows.Count == 0) throw new InvalidOperationException("Kullanıcı bulunamadı. Listeyi yenileyin.");
             DataRow r = t.Rows[0];
             return new KullaniciBilgisi
             {
-                KullaniciId = id, KullaniciAdi = (string)r["KullaniciAdi"], AdSoyad = (string)r["AdSoyad"],
+                KullaniciId = id, KullaniciAdi = (string)r["KullaniciAdi"], Ad = (string)r["Ad"], Soyad = (string)r["Soyad"],
                 Eposta = r["Eposta"] as string, Rol = (string)r["Rol"], Aktif = (bool)r["Aktif"]
             };
         }
@@ -107,26 +110,27 @@ namespace SigortaPoliceYonetimi.Data
         // ---------------- Denetim ----------------
 
         /// <summary>Yeni kullanıcı bilgilerindeki bütün hatalar (parametre adı, mesaj); boş liste uygun demektir.</summary>
-        public static List<KeyValuePair<string, string>> Denetle(string kullaniciAdi, string adSoyad, string eposta, string rol, string sifre)
+        public static List<KeyValuePair<string, string>> Denetle(string kullaniciAdi, string ad, string soyad, string eposta, string rol, string sifre)
         {
             List<KeyValuePair<string, string>> h = new List<KeyValuePair<string, string>>();
-            string ad = (kullaniciAdi ?? "").Trim();
-            if (ad.Length < 3 || ad.Length > 30) Hata(h, "kullaniciAdi", "3–30 karakter olmalıdır.");
-            else if (ad.IndexOf('@') >= 0) Hata(h, "kullaniciAdi", "Kullanıcı adında @ olamaz.");
-            else if (!AdDeseni.IsMatch(ad)) Hata(h, "kullaniciAdi", "Yalnız harf, rakam, nokta, alt çizgi.");
-            h.AddRange(BilgiDenetle(adSoyad, eposta, false));
+            string giris = (kullaniciAdi ?? "").Trim();
+            if (giris.Length < 3 || giris.Length > 30) Hata(h, "kullaniciAdi", "3–30 karakter olmalıdır.");
+            else if (giris.IndexOf('@') >= 0) Hata(h, "kullaniciAdi", "Kullanıcı adında @ olamaz.");
+            else if (!AdDeseni.IsMatch(giris)) Hata(h, "kullaniciAdi", "Yalnız harf, rakam, nokta, alt çizgi.");
+            h.AddRange(BilgiDenetle(ad, soyad, eposta, false));
             if (Array.IndexOf(PersonelRolleri, rol) < 0) Hata(h, "rol", "Bir personel rolü seçin.");
             string kural = HesapIslemleri.SifreKurali(sifre);
             if (kural != null) Hata(h, "sifre", kural);
             return h;
         }
 
-        /// <summary>Ad soyad ve e-posta hataları. E-posta personelde boş bırakılabilir, müşteride zorunludur.</summary>
-        public static List<KeyValuePair<string, string>> BilgiDenetle(string adSoyad, string eposta, bool musteri)
+        /// <summary>Ad, soyad ve e-posta hataları. E-posta personelde boş bırakılabilir, müşteride zorunludur.</summary>
+        public static List<KeyValuePair<string, string>> BilgiDenetle(string ad, string soyad, string eposta, bool musteri)
         {
             List<KeyValuePair<string, string>> h = new List<KeyValuePair<string, string>>();
-            string ad = (adSoyad ?? "").Trim();
-            if (ad.Length < 3 || ad.Length > 80) Hata(h, "adSoyad", "Ad soyad 3–80 karakter olmalıdır.");
+            string adHatasi = Kullanici.AdKurali(ad, "Adı"), soyadHatasi = Kullanici.AdKurali(soyad, "Soyadı");
+            if (adHatasi != null) Hata(h, "ad", adHatasi);
+            if (soyadHatasi != null) Hata(h, "soyad", soyadHatasi);
             if (string.IsNullOrWhiteSpace(eposta)) { if (musteri) Hata(h, "eposta", "Müşteri hesabında e-posta zorunludur."); }
             else if (!KayitIslemleri.EpostaUygun(eposta)) Hata(h, "eposta", "Geçerli bir e-posta adresi yazın.");
             return h;
@@ -166,33 +170,33 @@ namespace SigortaPoliceYonetimi.Data
         /// Yeni personel hesabı açar, numarasını döndürür. E-posta doğrulanmamış yazılır: yanlış yazılan adresin sahibi
         /// Google ile giremesin; kişi hesap ayarlarından Google hesabını bağlayınca doğrulanır.
         /// </summary>
-        public int Ekle(string kullaniciAdi, string adSoyad, string eposta, string rol, string sifre)
+        public int Ekle(string kullaniciAdi, string ad, string soyad, string eposta, string rol, string sifre)
         {
             Oturum.YetkiIste();
-            IlkHatayiFirlat(Denetle(kullaniciAdi, adSoyad, eposta, rol, sifre));
+            IlkHatayiFirlat(Denetle(kullaniciAdi, ad, soyad, eposta, rol, sifre));
             kullaniciAdi = kullaniciAdi.Trim();
             string ozet = KullaniciIslemleri.SifreOzeti(sifre);
             int id = 0;
             TekilIslem(b =>
             {
-                id = Convert.ToInt32(b.ExecuteScalar(@"INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, AdSoyad, Rol, Eposta, EpostaDogrulandi)
-                    OUTPUT inserted.KullaniciId VALUES (@ad, @ozet, @adSoyad, @rol, @eposta, 0)",
-                    VeriTabani.Parametre("@ad", kullaniciAdi), VeriTabani.Parametre("@ozet", ozet),
-                    VeriTabani.Parametre("@adSoyad", adSoyad.Trim()), VeriTabani.Parametre("@rol", rol),
+                id = Convert.ToInt32(b.ExecuteScalar(@"INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, Ad, Soyad, Rol, Eposta, EpostaDogrulandi)
+                    OUTPUT inserted.KullaniciId VALUES (@kullanici, @ozet, @ad, @soyad, @rol, @eposta, 0)",
+                    VeriTabani.Parametre("@kullanici", kullaniciAdi), VeriTabani.Parametre("@ozet", ozet),
+                    VeriTabani.Parametre("@ad", Kullanici.AdDuzelt(ad)), VeriTabani.Parametre("@soyad", Kullanici.AdDuzelt(soyad)), VeriTabani.Parametre("@rol", rol),
                     VeriTabani.Parametre("@eposta", EpostaDuzelt(eposta))));
                 b.Logla("KullaniciEkle", "Kullanıcı eklendi: " + kullaniciAdi + " (" + RolAdi(rol) + ").");
             });
             return id;
         }
 
-        /// <summary>Ad soyad, e-posta ve rolü günceller. Müşteri ile personel rolleri birbirine çevrilemez.</summary>
-        public void Guncelle(int kullaniciId, string adSoyad, string eposta, string rol)
+        /// <summary>Ad, soyad, e-posta ve rolü günceller. Müşteri ile personel rolleri birbirine çevrilemez.</summary>
+        public void Guncelle(int kullaniciId, string ad, string soyad, string eposta, string rol)
         {
             Oturum.YetkiIste();
             TekilIslem(b =>
             {
                 KullaniciBilgisi eski = Oku(b, kullaniciId);
-                IlkHatayiFirlat(BilgiDenetle(adSoyad, eposta, eski.MusteriMi));
+                IlkHatayiFirlat(BilgiDenetle(ad, soyad, eposta, eski.MusteriMi));
                 if (rol != eski.Rol)
                 {
                     if (eski.MusteriMi) throw new ArgumentException("Müşteri hesabı personel rolüne çevrilemez.", nameof(rol));
@@ -205,14 +209,16 @@ namespace SigortaPoliceYonetimi.Data
 
                 string yeniEposta = EpostaDuzelt(eposta);
                 bool epostaDegisti = yeniEposta != EpostaDuzelt(eski.Eposta);
-                b.ExecuteNonQuery(@"UPDATE Kullanicilar SET AdSoyad = @adSoyad, Eposta = @eposta, Rol = @rol,
+                b.ExecuteNonQuery(@"UPDATE Kullanicilar SET Ad = @ad, Soyad = @soyad, Eposta = @eposta, Rol = @rol,
                     EpostaDogrulandi = CASE WHEN @degisti = 1 THEN 0 ELSE EpostaDogrulandi END WHERE KullaniciId = @id",
-                    VeriTabani.Parametre("@adSoyad", adSoyad.Trim()), VeriTabani.Parametre("@eposta", yeniEposta),
+                    VeriTabani.Parametre("@ad", Kullanici.AdDuzelt(ad)), VeriTabani.Parametre("@soyad", Kullanici.AdDuzelt(soyad)),
+                    VeriTabani.Parametre("@eposta", yeniEposta),
                     VeriTabani.Parametre("@rol", rol), VeriTabani.Parametre("@degisti", epostaDegisti), VeriTabani.Parametre("@id", kullaniciId));
                 if (epostaDegisti) KodlariGecersizYap(b, kullaniciId);   // eski adrese giden kod yeni adresi doğrulamasın
                 b.Logla("KullaniciGuncelle", "Kullanıcı güncellendi: " + eski.KullaniciAdi
                     + (rol != eski.Rol ? ", rol " + RolAdi(eski.Rol) + " → " + RolAdi(rol) : "") + (epostaDegisti ? ", e-posta değişti" : "") + ".");
             });
+            if (kullaniciId == Oturum.KullaniciId) Oturum.AdDegisti(Kullanici.AdDuzelt(ad) + " " + Kullanici.AdDuzelt(soyad));
         }
 
         /// <summary>Hesabı kapatır ya da yeniden açar. Kişi kendini, kimse son etkin yöneticiyi kapatamaz.</summary>

@@ -214,7 +214,7 @@ Ayrıntılar: [`docs/YOL_HARITASI.md`](docs/YOL_HARITASI.md)
    telefon sayfaları için ayrıca .NET 10 SDK.
 2. **Veritabanı:** `Veritabani/SigortaDB.sql` dosyasını SQL Server Management Studio'da açıp çalıştırın (F5).
    `SigortaDB` zaten kuruluysa script veriler silinmesin diye kendini durdurur; her şeyi silip sıfırdan kurmak için scriptin başındaki `SifirdanKur` satırı açılır.
-   Eski bir `SigortaDB` kullanılıyorsa önce yedek alın, sonra verileri silmeden `Veritabani/Guncelleme_01_GoogleEposta.sql`, `Guncelleme_02_Bluetooth.sql` ve `Guncelleme_03.sql` sırayla çalıştırılır.
+   Eski bir `SigortaDB` kullanılıyorsa önce yedek alın, sonra verileri silmeden `Veritabani/Guncelleme_01_GoogleEposta.sql`, `Guncelleme_02_Bluetooth.sql`, `Guncelleme_03.sql` ve `Guncelleme_04.sql` sırayla çalıştırılır.
    03'ün içinde veritabanı adı yoktur: SSMS'te üstteki listeden `SigortaDB`'yi seçin ya da komut satırında adını verin:
    `sqlcmd -S SUNUCU_ADI -E -C -d SigortaDB -i Veritabani\Guncelleme_03.sql`
 3. **Bağlantı dizesi:** `SigortaPoliceYonetimi/App.config` içindeki `Data Source` değerini kendi sunucunuza göre düzenleyin

@@ -227,6 +227,7 @@ namespace SigortaPoliceYonetimi.Forms
             Ekle(GrupFinans, "Raporlar", "Raporlar", Tema.Ikon.Rapor, yonetici, () => new RaporForm());
             Ekle(GrupFinans, "Tarifeler", "Prim tarifeleri", Tema.Ikon.Etiket, yonetici, () => new TarifeForm());
             Ekle(GrupYonetim, "Kullanıcılar", "Kullanıcılar", Tema.Ikon.Hesap, yonetici, () => new KullaniciListeForm());
+            Ekle(GrupYonetim, "İşlem kayıtları", "İşlem kayıtları", Tema.Ikon.Liste, yonetici, () => new IslemKayitlariForm());
             Ekle(GrupGenel, "Hesap ayarları", "Hesap ayarları", Tema.Ikon.Ayar, true, () => new HesapAyarlariPaneli()).MenudeGoster = false;
         }
 
@@ -342,6 +343,9 @@ namespace SigortaPoliceYonetimi.Forms
             hesap.Gez += asagi => MenudeGez(hesap, asagi);
             hesap.HesapAyarlari += () => SayfaAc("Hesap ayarları");
             hesap.OturumuKapat += OturumuKapat;
+            Action adYenile = () => { if (Oturum.Aktif != null) hesap.AdGoster(Oturum.Aktif.AdSoyad); };
+            Oturum.AdYenilendi += adYenile;
+            hesap.Disposed += (o, e) => Oturum.AdYenilendi -= adYenile;
             const int altUst = 8, altAlt = 14;
             Panel altKisim = new Panel
             {

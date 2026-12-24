@@ -59,6 +59,13 @@
     <Compile Include="Forms\HesapKarti.cs" />
     <Compile Include="Forms\SatirSecimi.cs" />
     <Compile Include="Forms\Mesajlar.cs" />
+    <Compile Include="Data\IslemKayitlari.cs" />
+    <Compile Include="Data\YedekIslemleri.cs" />
+    <Compile Include="Forms\IslemKayitlariForm.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\YedekForm.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\EksikBilgiForm.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\AdDegistirForm.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\BostaKilit.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Data\TcSifreleme.cs" />
     <Compile Include="Data\TcIslemleri.cs" />
     <Compile Include="Forms\TcAnahtarForm.cs"><SubType>Form</SubType></Compile>

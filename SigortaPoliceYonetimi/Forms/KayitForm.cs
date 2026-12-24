@@ -15,7 +15,7 @@ namespace SigortaPoliceYonetimi.Forms
     {
         private const int SolGenislik = 340, Sutun = 480, Ara = 12;
 
-        private readonly TextBox txtAdSoyad, txtEposta, txtKullanici, txtSifre, txtSifre2;
+        private readonly TextBox txtAd, txtSoyad, txtEposta, txtKullanici, txtSifre, txtSifre2;
         private readonly CheckBox chkKvkk = new CheckBox(), chkSozlesme = new CheckBox();
         private readonly Panel pnlForm = new Panel { Dock = DockStyle.Fill, TabIndex = 0 };
         private readonly Panel pnlOnay = new Panel { TabIndex = 5 };
@@ -43,13 +43,14 @@ namespace SigortaPoliceYonetimi.Forms
             YaziEkle(pnlForm, "Kayıt ol", BaslikYazisi, Tema.Metin, x, y, Sutun);
             YaziEkle(pnlForm, "Birkaç bilgiyle hesabınızı açın.", AltYazi, Tema.IkincilMetin, x, y + 38, Sutun);
             y += 72;
-            txtAdSoyad = KutuEkle(pnlForm, "Ad soyad", x, y, Sutun, 80, 0);
+            txtAd = KutuEkle(pnlForm, "Ad", x, y, yarim, 50, 0);
+            txtSoyad = KutuEkle(pnlForm, "Soyad", sag, y, yarim, 50, 1);
             y += SatirBoyu;
-            txtEposta = KutuEkle(pnlForm, "E-posta", x, y, yarim, 100, 1);
-            txtKullanici = KutuEkle(pnlForm, "Kullanıcı adı", sag, y, yarim, 30, 2);
+            txtEposta = KutuEkle(pnlForm, "E-posta", x, y, yarim, 100, 2);
+            txtKullanici = KutuEkle(pnlForm, "Kullanıcı adı", sag, y, yarim, 30, 3);
             y += SatirBoyu;
-            txtSifre = KutuEkle(pnlForm, "Şifre", x, y, yarim, 50, 3);
-            txtSifre2 = KutuEkle(pnlForm, "Şifre (tekrar)", sag, y, yarim, 50, 4);
+            txtSifre = KutuEkle(pnlForm, "Şifre", x, y, yarim, 50, 4);
+            txtSifre2 = KutuEkle(pnlForm, "Şifre (tekrar)", sag, y, yarim, 50, 5);
             txtSifre.UseSystemPasswordChar = txtSifre2.UseSystemPasswordChar = true;
             y += SatirBoyu;
             YaziEkle(pnlForm, "En az 8 karakter; harf ve rakam içermeli.", Tema.Yazi, Tema.IkincilMetin, x, y, Sutun);
@@ -67,15 +68,15 @@ namespace SigortaPoliceYonetimi.Forms
             lblOnayHata.TextAlign = ContentAlignment.MiddleLeft;
 
             y = pnlOnay.Bottom + 12;
-            btnKayit = DugmeEkle(pnlForm, "Kayıt ol", x, y, Sutun, 6, true);
+            btnKayit = DugmeEkle(pnlForm, "Kayıt ol", x, y, Sutun, 7, true);
             btnKayit.Click += btnKayit_Click;
-            BaglantiYazisi giris = new BaglantiYazisi("Zaten hesabınız var mı? Giriş yapın", "Giriş yapın") { TabIndex = 7, TextAlign = ContentAlignment.MiddleCenter };
+            BaglantiYazisi giris = new BaglantiYazisi("Zaten hesabınız var mı? Giriş yapın", "Giriş yapın") { TabIndex = 8, TextAlign = ContentAlignment.MiddleCenter };
             giris.SetBounds(x, y + 52, Sutun, 22);
             giris.LinkClicked += (s, e) => Close();
             pnlForm.Controls.Add(giris);
 
             AcceptButton = btnKayit;
-            ActiveControl = txtAdSoyad;
+            ActiveControl = txtAd;
         }
 
         /// <summary>Koyu yeşil sol alan: logo, tanıtım cümlesi ve üç adım.</summary>
@@ -166,7 +167,8 @@ namespace SigortaPoliceYonetimi.Forms
                 Control kutu;
                 switch (h.Alan)
                 {
-                    case KayitIslemleri.AlanAdSoyad: kutu = txtAdSoyad; break;
+                    case KayitIslemleri.AlanAd: kutu = txtAd; break;
+                    case KayitIslemleri.AlanSoyad: kutu = txtSoyad; break;
                     case KayitIslemleri.AlanEposta: kutu = txtEposta; break;
                     case KayitIslemleri.AlanKullaniciAdi: kutu = txtKullanici; break;
                     case KayitIslemleri.AlanSifre: kutu = txtSifre; sifreHatali = true; break;
@@ -189,16 +191,16 @@ namespace SigortaPoliceYonetimi.Forms
 
         private async void btnKayit_Click(object sender, EventArgs e)
         {
-            string ad = txtAdSoyad.Text, eposta = txtEposta.Text.Trim(), kullanici = txtKullanici.Text.Trim(), sifre = txtSifre.Text;
+            string ad = txtAd.Text, soyad = txtSoyad.Text, eposta = txtEposta.Text.Trim(), kullanici = txtKullanici.Text.Trim(), sifre = txtSifre.Text;
             bool kvkk = chkKvkk.Checked, sozlesme = chkSozlesme.Checked, farkli = sifre != txtSifre2.Text;
-            List<KayitHatasiException> hatalar = KayitIslemleri.Denetle(ad, eposta, kullanici, sifre, kvkk, sozlesme);
+            List<KayitHatasiException> hatalar = KayitIslemleri.Denetle(ad, soyad, eposta, kullanici, sifre, kvkk, sozlesme);
             HatalariGoster(hatalar, farkli);
             if (hatalar.Count > 0 || farkli) return;
 
             Mesgul(true);
             try
             {
-                KullaniciId = await System.Threading.Tasks.Task.Run(() => new KayitIslemleri().KayitOl(ad, eposta, kullanici, sifre, kvkk, sozlesme));
+                KullaniciId = await System.Threading.Tasks.Task.Run(() => new KayitIslemleri().KayitOl(ad, soyad, eposta, kullanici, sifre, kvkk, sozlesme));
                 KullaniciAdi = kullanici;
             }
             catch (KayitHatasiException ex)

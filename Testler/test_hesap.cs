@@ -52,35 +52,38 @@ class V3Hesap
         Kullanici yon = new Kullanici(3, "yonetici", "Test Yönetici", "Yonetici");
         if (a.Length == 2 && a[0] == "resim") { Resim(a[1], yon); return 0; }
 
-        Sql("UPDATE Kullanicilar SET Eposta = N'yonetici@ornek.com', AdSoyad = N'Test Yönetici' WHERE KullaniciId = 3");
+        Sql("UPDATE Kullanicilar SET Eposta = N'yonetici@ornek.com', Ad = N'Test', Soyad = N'Yönetici' WHERE KullaniciId = 3");
         Console.WriteLine("--- Ekle");
         Oturum.Ac(yon);
-        int u1 = ky.Ekle("ayse.k", "Ayşe Kaya", " AYSE@Ornek.com ", "Acente", S1);
+        int u1 = ky.Ekle("ayse.k", "Ayşe", "Kaya", " AYSE@Ornek.com ", "Acente", S1);
         Bak("E-posta küçük harfle ve doğrulanmamış yazılır", (string)Tek("SELECT Eposta FROM Kullanicilar WHERE EpostaDogrulandi = 0 AND KullaniciId = " + u1) == "ayse@ornek.com");
-        int u2 = ky.Ekle("bora", "Bora Demir", "", "HasarUzmani", S1);
-        int u3 = ky.Ekle("cem", "Cem Ak", null, "Acente", S1);
+        int u2 = ky.Ekle("bora", "Bora", "Demir", "", "HasarUzmani", S1);
+        int u3 = ky.Ekle("cem", "Cem", "Ak", null, "Acente", S1);
         Bak("E-postasız iki personel eklenebilir", u3 > u2 && Tek("SELECT Eposta FROM Kullanicilar WHERE KullaniciId = " + u2) == DBNull.Value);
-        Hata<ArgumentException>("Kullanıcı adında @ olmaz", () => ky.Ekle("a@b", "Ad Soyad", "", "Acente", S1), "@");
-        Hata<ArgumentException>("Kısa kullanıcı adı", () => ky.Ekle("ab", "Ad Soyad", "", "Acente", S1), "3–30");
-        Hata<ArgumentException>("31 karakterlik kullanıcı adı", () => ky.Ekle(new string('a', 31), "Ad Soyad", "", "Acente", S1), "3–30");
-        Hata<ArgumentException>("Müşteri rolü eklenemez", () => ky.Ekle("musteri1", "Ad Soyad", "", "Musteri", S1), "personel");
-        Hata<ArgumentException>("Zayıf şifre", () => ky.Ekle("dilek", "Ad Soyad", "", "Acente", "12345678"), "harf");
-        Hata<ArgumentException>("Aynı kullanıcı adı", () => ky.Ekle("BORA", "Ad Soyad", "", "Acente", S1), "alınmış");
-        Hata<ArgumentException>("Aynı e-posta", () => ky.Ekle("dilek", "Ad Soyad", "ayse@ORNEK.com", "Acente", S1), "e-posta");
+        Hata<ArgumentException>("Kullanıcı adında @ olmaz", () => ky.Ekle("a@b", "Ad", "Soyad", "", "Acente", S1), "@");
+        Hata<ArgumentException>("Kısa kullanıcı adı", () => ky.Ekle("ab", "Ad", "Soyad", "", "Acente", S1), "3–30");
+        Hata<ArgumentException>("31 karakterlik kullanıcı adı", () => ky.Ekle(new string('a', 31), "Ad", "Soyad", "", "Acente", S1), "3–30");
+        Hata<ArgumentException>("Müşteri rolü eklenemez", () => ky.Ekle("musteri1", "Ad", "Soyad", "", "Musteri", S1), "personel");
+        Hata<ArgumentException>("Zayıf şifre", () => ky.Ekle("dilek", "Ad", "Soyad", "", "Acente", "12345678"), "harf");
+        Hata<ArgumentException>("Aynı kullanıcı adı", () => ky.Ekle("BORA", "Ad", "Soyad", "", "Acente", S1), "alınmış");
+        Hata<ArgumentException>("Aynı e-posta", () => ky.Ekle("dilek", "Ad", "Soyad", "ayse@ORNEK.com", "Acente", S1), "e-posta");
         Bak("Ekleme loglandı", LogSay("KullaniciEkle") == 3);
 
         Console.WriteLine("--- Güncelle");
-        int m = new KayitIslemleri().KayitOl("Mert Can", "mert@ornek.com", "mertcan", S1, true, true);
-        ky.Guncelle(u1, "Ayşe Kaya Er", "ayse2@ornek.com", "HasarUzmani");
+        int m = new KayitIslemleri().KayitOl("Mert", "Can", "mert@ornek.com", "mertcan", S1, true, true);
+        ky.Guncelle(u1, "Ayşe Kaya", "Er", "ayse2@ornek.com", "HasarUzmani");
         KullaniciBilgisi b1 = ky.Getir(u1);
         Bak("Ad, e-posta, rol değişti", b1.AdSoyad == "Ayşe Kaya Er" && b1.Eposta == "ayse2@ornek.com" && b1.Rol == "HasarUzmani");
-        Hata<ArgumentException>("Kendi rolü değişmez", () => ky.Guncelle(3, "Test Yönetici", "yonetici@ornek.com", "Acente"), "kendi");
-        ky.Guncelle(3, "Test Yönetici", "yonetici@ornek.com", "Yonetici");
+        Hata<ArgumentException>("Kendi rolü değişmez", () => ky.Guncelle(3, "Test", "Yönetici", "yonetici@ornek.com", "Acente"), "kendi");
+        ky.Guncelle(3, "Hasan Ali", "Yönetici", "yonetici@ornek.com", "Yonetici");
+        Bak("Kendi adını değiştirince oturum da yenilenir", Oturum.Aktif.AdSoyad == "Hasan Ali Yönetici" && ky.Getir(3).Soyad == "Yönetici");
+        Hata<ArgumentException>("Soyadsız kaydedilemez", () => ky.Guncelle(3, "Hasan", "", "yonetici@ornek.com", "Yonetici"), "soyadı");
+        ky.Guncelle(3, "Test", "Yönetici", "yonetici@ornek.com", "Yonetici");
         Bak("E-posta aynıysa doğrulama korunur", (bool)Tek("SELECT EpostaDogrulandi FROM Kullanicilar WHERE KullaniciId = 3"));
-        Hata<ArgumentException>("Müşteri personel olamaz", () => ky.Guncelle(m, "Mert Can", "mert@ornek.com", "Acente"), "müşteri");
-        Hata<ArgumentException>("Personel müşteri olamaz", () => ky.Guncelle(u2, "Bora Demir", "", "Musteri"), "müşteri");
-        Hata<ArgumentException>("Müşteride e-posta zorunlu", () => ky.Guncelle(m, "Mert Can", "", "Musteri"), "zorunlu");
-        Hata<ArgumentException>("Başkasının e-postası", () => ky.Guncelle(u2, "Bora Demir", "mert@ornek.com", "HasarUzmani"), "kayıtlı");
+        Hata<ArgumentException>("Müşteri personel olamaz", () => ky.Guncelle(m, "Mert", "Can", "mert@ornek.com", "Acente"), "müşteri");
+        Hata<ArgumentException>("Personel müşteri olamaz", () => ky.Guncelle(u2, "Bora", "Demir", "", "Musteri"), "müşteri");
+        Hata<ArgumentException>("Müşteride e-posta zorunlu", () => ky.Guncelle(m, "Mert", "Can", "", "Musteri"), "zorunlu");
+        Hata<ArgumentException>("Başkasının e-postası", () => ky.Guncelle(u2, "Bora", "Demir", "mert@ornek.com", "HasarUzmani"), "kayıtlı");
 
         Console.WriteLine("--- Kapat, kilit, son yönetici");
         Hata<InvalidOperationException>("Kendini kapatamaz", () => ky.AktifAyarla(3, false), "kendi");
@@ -90,12 +93,12 @@ class V3Hesap
         ky.AktifAyarla(u3, true);
         Bak("Yeniden açılan hesap girer", ki.GirisYap("cem", S1) != null);
         Oturum.Ac(yon);
-        int y2 = ky.Ekle("yonetici2", "İkinci Yönetici", "", "Yonetici", S1);
+        int y2 = ky.Ekle("yonetici2", "İkinci", "Yönetici", "", "Yonetici", S1);
         Oturum.Ac(new Kullanici(y2, "yonetici2", "İkinci Yönetici", "Yonetici"));
         ky.AktifAyarla(3, false);
         Oturum.Ac(yon);   // hesabı kapatılmış ama penceresi açık kalmış yönetici
         Hata<InvalidOperationException>("Son etkin yönetici kapatılamaz", () => ky.AktifAyarla(y2, false), "son etkin");
-        Hata<ArgumentException>("Son etkin yöneticinin rolü değişmez", () => ky.Guncelle(y2, "İkinci Yönetici", "", "Acente"), "son etkin");
+        Hata<ArgumentException>("Son etkin yöneticinin rolü değişmez", () => ky.Guncelle(y2, "İkinci", "Yönetici", "", "Acente"), "son etkin");
         Oturum.Ac(new Kullanici(y2, "yonetici2", "İkinci Yönetici", "Yonetici"));
         Hata<InvalidOperationException>("Son yönetici silme isteyemez", () => hi.SilmeIste(y2), "tek yönetici");
         ky.AktifAyarla(3, true);
@@ -156,8 +159,8 @@ class V3Hesap
             Oturum.Ac(k);
             Hata<UnauthorizedAccessException>(k.RolAdi + " listeleyemez", () => ky.Listele("", ""), "yetkiniz yok");
             Hata<UnauthorizedAccessException>(k.RolAdi + " okuyamaz", () => ky.Getir(3), "yetkiniz yok");
-            Hata<UnauthorizedAccessException>(k.RolAdi + " ekleyemez", () => ky.Ekle("xyz", "Ad Soyad", "", "Acente", S1), "yetkiniz yok");
-            Hata<UnauthorizedAccessException>(k.RolAdi + " güncelleyemez", () => ky.Guncelle(k.KullaniciId, "Ad Soyad", "", "Yonetici"), "yetkiniz yok");
+            Hata<UnauthorizedAccessException>(k.RolAdi + " ekleyemez", () => ky.Ekle("xyz", "Ad", "Soyad", "", "Acente", S1), "yetkiniz yok");
+            Hata<UnauthorizedAccessException>(k.RolAdi + " güncelleyemez", () => ky.Guncelle(k.KullaniciId, "Ad", "Soyad", "", "Yonetici"), "yetkiniz yok");
             Hata<UnauthorizedAccessException>(k.RolAdi + " kapatamaz", () => ky.AktifAyarla(u3, false), "yetkiniz yok");
             Hata<UnauthorizedAccessException>(k.RolAdi + " sıfırlayamaz", () => ky.SifreSifirla(u3, S2), "yetkiniz yok");
             Hata<UnauthorizedAccessException>(k.RolAdi + " kilit açamaz", () => ky.KilidiAc(u3), "yetkiniz yok");

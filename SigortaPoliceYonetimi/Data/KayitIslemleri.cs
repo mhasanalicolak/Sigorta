@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.SqlClient;
 using System.Text.RegularExpressions;
+using SigortaPoliceYonetimi.Models;
 
 namespace SigortaPoliceYonetimi.Data
 {
@@ -20,7 +21,7 @@ namespace SigortaPoliceYonetimi.Data
         /// <summary>Onaylanan metinlerin sürümü; metinler değişirse yükseltilir (Onaylar.MetinSurumu).</summary>
         public const string MetinSurumu = "2026-12-v1";
 
-        public const string AlanAdSoyad = "AdSoyad", AlanEposta = "Eposta", AlanKullaniciAdi = "KullaniciAdi",
+        public const string AlanAd = "Ad", AlanSoyad = "Soyad", AlanEposta = "Eposta", AlanKullaniciAdi = "KullaniciAdi",
             AlanSifre = "Sifre", AlanKvkk = "Kvkk", AlanSozlesme = "Sozlesme";
 
         private const string EpostaDolu = "Bu e-posta ile bir hesap zaten var.", AdDolu = "Bu kullanıcı adı alınmış.";
@@ -37,12 +38,12 @@ namespace SigortaPoliceYonetimi.Data
         }
 
         /// <summary>Bütün kayıt kurallarını denetler; hatalar alan adıyla döner (boş liste: uygun). Veritabanına bakmaz.</summary>
-        public static List<KayitHatasiException> Denetle(string adSoyad, string eposta, string kullaniciAdi, string sifre, bool kvkk, bool sozlesme)
+        public static List<KayitHatasiException> Denetle(string ad, string soyad, string eposta, string kullaniciAdi, string sifre, bool kvkk, bool sozlesme)
         {
             List<KayitHatasiException> h = new List<KayitHatasiException>();
-            string ad = (adSoyad ?? "").Trim();
-            if (ad.Length < 3) h.Add(new KayitHatasiException(AlanAdSoyad, "Adınızı ve soyadınızı yazın."));
-            else if (ad.Length > 80) h.Add(new KayitHatasiException(AlanAdSoyad, "Ad soyad en çok 80 karakter olabilir."));
+            string adHatasi = Kullanici.AdKurali(ad, "Adınızı"), soyadHatasi = Kullanici.AdKurali(soyad, "Soyadınızı");
+            if (adHatasi != null) h.Add(new KayitHatasiException(AlanAd, adHatasi));
+            if (soyadHatasi != null) h.Add(new KayitHatasiException(AlanSoyad, soyadHatasi));
             if (!EpostaUygun(eposta)) h.Add(new KayitHatasiException(AlanEposta, "Geçerli bir e-posta adresi yazın."));
             string kul = (kullaniciAdi ?? "").Trim();
             if (kul.Length < 3 || kul.Length > 30) h.Add(new KayitHatasiException(AlanKullaniciAdi, "3–30 karakter olmalıdır."));
@@ -58,9 +59,9 @@ namespace SigortaPoliceYonetimi.Data
         /// Yeni müşteri hesabı açar (rol Musteri, e-posta doğrulanmamış); yeni kullanıcı numarasını döndürür. Hesap, iki
         /// onay ve log tek işlemde yazılır. Uygun olmayan bilgide <see cref="KayitHatasiException"/> fırlatır.
         /// </summary>
-        public int KayitOl(string adSoyad, string eposta, string kullaniciAdi, string sifre, bool kvkk, bool sozlesme)
+        public int KayitOl(string ad, string soyad, string eposta, string kullaniciAdi, string sifre, bool kvkk, bool sozlesme)
         {
-            List<KayitHatasiException> hatalar = Denetle(adSoyad, eposta, kullaniciAdi, sifre, kvkk, sozlesme);
+            List<KayitHatasiException> hatalar = Denetle(ad, soyad, eposta, kullaniciAdi, sifre, kvkk, sozlesme);
             if (hatalar.Count > 0) throw hatalar[0];
 
             eposta = eposta.Trim().ToLowerInvariant();
@@ -76,10 +77,10 @@ namespace SigortaPoliceYonetimi.Data
                     if (b.ExecuteScalar("SELECT 1 FROM Kullanicilar WHERE Eposta = @eposta", VeriTabani.Parametre("@eposta", eposta)) != null)
                         throw new KayitHatasiException(AlanEposta, EpostaDolu);
 
-                    id = Convert.ToInt32(b.ExecuteScalar(@"INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, AdSoyad, Rol, Eposta, EpostaDogrulandi)
-                        OUTPUT inserted.KullaniciId VALUES (@ad, @ozet, @adSoyad, N'Musteri', @eposta, 0)",
-                        VeriTabani.Parametre("@ad", kullaniciAdi), VeriTabani.Parametre("@ozet", ozet),
-                        VeriTabani.Parametre("@adSoyad", adSoyad.Trim()), VeriTabani.Parametre("@eposta", eposta)));
+                    id = Convert.ToInt32(b.ExecuteScalar(@"INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, Ad, Soyad, Rol, Eposta, EpostaDogrulandi)
+                        OUTPUT inserted.KullaniciId VALUES (@kullanici, @ozet, @ad, @soyad, N'Musteri', @eposta, 0)",
+                        VeriTabani.Parametre("@kullanici", kullaniciAdi), VeriTabani.Parametre("@ozet", ozet),
+                        VeriTabani.Parametre("@ad", Kullanici.AdDuzelt(ad)), VeriTabani.Parametre("@soyad", Kullanici.AdDuzelt(soyad)), VeriTabani.Parametre("@eposta", eposta)));
                     b.ExecuteNonQuery("INSERT INTO Onaylar (KullaniciId, Tur, MetinSurumu) VALUES (@id, N'KVKK', @s), (@id, N'Sozlesme', @s)",
                         VeriTabani.Parametre("@id", id), VeriTabani.Parametre("@s", MetinSurumu));
                     DogrulamaIslemleri.LogEkle(b, id, "KayitOl", "Yeni müşteri hesabı açıldı: " + kullaniciAdi
