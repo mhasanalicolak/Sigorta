@@ -70,7 +70,7 @@ namespace SigortaPoliceYonetimi.Data
         private static readonly HttpClient ortak = Istemci(new HttpClientHandler { AllowAutoRedirect = false });
         private readonly HttpClient http;
         private readonly Func<string> anahtarOku;
-        private readonly int beklemeMs;
+        private readonly int beklemeMs, sureMs;
 
         public string Ad { get { return "Gemini"; } }
         public bool DisariGonderir { get { return true; } }
@@ -78,8 +78,9 @@ namespace SigortaPoliceYonetimi.Data
         public GeminiAnalizci() : this(null, GeminiAnahtari.Oku) { }
 
         /// <summary>Testler gerçek servise gitmesin diye bağlantı ve anahtar dışarıdan verilebilir.</summary>
-        public GeminiAnalizci(HttpMessageHandler baglanti, Func<string> anahtar, int beklemeMs = 2000)
+        public GeminiAnalizci(HttpMessageHandler baglanti, Func<string> anahtar, int beklemeMs = 2000, int sureMs = 45000)
         {
+            this.sureMs = sureMs;
             this.beklemeMs = beklemeMs;
             http = baglanti == null ? ortak : Istemci(baglanti);
             anahtarOku = anahtar;
@@ -112,14 +113,14 @@ namespace SigortaPoliceYonetimi.Data
                     LogYazici.HataYaz(new HttpRequestException("Gemini kod " + y.Key + " " + Durum(y.Value) + ", model " + model + ", deneme " + deneme));
                     if (ilkHata.Key == 0) ilkHata = y;
                     bool yogun = y.Key >= 500;
-                    if (!yogun && y.Key != 429) throw HataCevir(ilkHata.Key, ilkHata.Value);
-                    if (!yogun) break;   // sınır doldu: beklemek yetmez, öbür modele geç
+                    if (!yogun && y.Key != 429 && y.Key != ZamanAsimi) throw HataCevir(ilkHata.Key, ilkHata.Value);
+                    if (!yogun) break;   // sınır doldu ya da yanıt gelmedi: öbür modele geç
                     if (deneme < DenemeSayisi) await Task.Delay(beklemeMs * deneme, iptal).ConfigureAwait(false);
                 }
             throw HataCevir(ilkHata.Key, ilkHata.Value);
         }
 
-        private const int DenemeSayisi = 2;
+        private const int DenemeSayisi = 2, ZamanAsimi = 408;
 
         /// <summary>Google'ın hata yanıtındaki kısa durum adı (ör. UNAVAILABLE). Yanıtın geri kalanı kayda yazılmaz.</summary>
         private static string Durum(string govde)
@@ -130,20 +131,22 @@ namespace SigortaPoliceYonetimi.Data
 
         private async Task<KeyValuePair<int, string>> GonderAsync(string model, string anahtar, string icerik, CancellationToken iptal)
         {
+            using (CancellationTokenSource sure = CancellationTokenSource.CreateLinkedTokenSource(iptal))
             try
             {
+                sure.CancelAfter(sureMs);
                 using (HttpRequestMessage m = new HttpRequestMessage(HttpMethod.Post, Adres + Uri.EscapeDataString(model) + ":generateContent"))
                 {
                     m.Headers.Add("x-goog-api-key", anahtar);   // adrese yazılmaz: adresler kayıtlara düşebilir
                     m.Content = new StringContent(icerik, Encoding.UTF8, "application/json");
-                    using (HttpResponseMessage y = await http.SendAsync(m, iptal).ConfigureAwait(false))
+                    using (HttpResponseMessage y = await http.SendAsync(m, sure.Token).ConfigureAwait(false))
                         return new KeyValuePair<int, string>((int)y.StatusCode, await y.Content.ReadAsStringAsync().ConfigureAwait(false));
                 }
             }
             catch (OperationCanceledException)
             {
                 if (iptal.IsCancellationRequested) throw;
-                throw new AnalizException("Yapay zeka servisi zamanında yanıt vermedi. Biraz sonra yeniden deneyin.");
+                return new KeyValuePair<int, string>(ZamanAsimi, "");
             }
             catch (HttpRequestException ex)
             {
@@ -179,8 +182,8 @@ namespace SigortaPoliceYonetimi.Data
                 contents = new[] { new { role = "user", parts = parcalar } },
                 generationConfig = new
                 {
-                    temperature = 0.2,
-                    maxOutputTokens = 4096,
+                    maxOutputTokens = 8192,   // düşünme payı dahil
+                    thinkingConfig = new { thinkingLevel = "low" },   // varsayılan düzey dakikayı aşabiliyor
                     responseMimeType = "application/json",
                     responseSchema = new
                     {
@@ -254,6 +257,7 @@ namespace SigortaPoliceYonetimi.Data
             if (kod == 400 && g.IndexOf("FAILED_PRECONDITION", StringComparison.Ordinal) >= 0)
                 return new AnalizException("Google bu hesapta ücretsiz kullanıma izin vermiyor. AI Studio'daki hesabı kontrol edin.", true);
             if (kod == 402 || kod == 429) return new AnalizException("Yapay zeka kullanım sınırı doldu. Biraz sonra yeniden deneyin.");
+            if (kod == ZamanAsimi) return new AnalizException("Yapay zeka servisi zamanında yanıt vermedi. Biraz sonra yeniden deneyin.");
             if (kod == 404) return new AnalizException("Ayarlı yapay zeka modeli bulunamadı. Yönetici model adını güncellemeli.", true);
             if (kod >= 500) return new AnalizException("Yapay zeka servisi şu an yoğun. Biraz sonra yeniden deneyin.");
             return new AnalizException("Yapay zeka servisi isteği kabul etmedi (kod " + kod + ").");

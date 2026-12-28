@@ -47,7 +47,7 @@ static class YzTesti
             Adres = m.RequestUri.ToString(); Govde = await m.Content.ReadAsStringAsync(); Baslik = string.Join(",", m.Headers.GetValues("x-goog-api-key"));
             Modeller.Add(m.RequestUri.Segments.Last().Split(':')[0]);
             if (Firlat != null) throw Firlat;
-            if (Kodlar.Count > 0) { int k = Kodlar.Dequeue(); if (k != 200) return new HttpResponseMessage((HttpStatusCode)k) { Content = new StringContent("{}") }; }
+            if (Kodlar.Count > 0) { int k = Kodlar.Dequeue(); if (k == 0) await Task.Delay(Timeout.Infinite, c); if (k != 200) return new HttpResponseMessage((HttpStatusCode)k) { Content = new StringContent("{}") }; }
             return new HttpResponseMessage((HttpStatusCode)Kod) { Content = new StringContent(Yanit) };
         }
     }
@@ -94,7 +94,7 @@ static class YzTesti
     }
 
     static HasarAnalizi Calistir(YzIslemleri y, int id) { return Task.Run(() => y.AnalizEtAsync(id, CancellationToken.None)).GetAwaiter().GetResult(); }
-    static HasarAnalizi Gemini(SahteBaglanti b) { HasarAnalizIstegi i = new HasarAnalizIstegi("Kasko", "tampon", new[] { new byte[] { 1, 2, 3 } }); return Task.Run(() => new GeminiAnalizci(b, () => Anahtar, 1).AnalizEtAsync(i, CancellationToken.None)).GetAwaiter().GetResult(); }
+    static HasarAnalizi Gemini(SahteBaglanti b) { HasarAnalizIstegi i = new HasarAnalizIstegi("Kasko", "tampon", new[] { new byte[] { 1, 2, 3 } }); return Task.Run(() => new GeminiAnalizci(b, () => Anahtar, 1, 300).AnalizEtAsync(i, CancellationToken.None)).GetAwaiter().GetResult(); }
     static object Tek(string sql) { return vt.ExecuteScalar(sql); }
     static bool Var(byte[] v, string s) { return System.Text.Encoding.GetEncoding(28591).GetString(v).Contains(s); }
 
@@ -183,6 +183,16 @@ static class YzTesti
         sira("yoğunsa aynı model yeniden denenir", new[] { 503, 200 }, new[] { asil, asil });
         sira("yoğunluk sürerse yedek modele geçilir", new[] { 503, 503, 200 }, new[] { asil, asil, yedek });
         sira("sınır dolduysa beklemeden yedek model", new[] { 429, 200 }, new[] { asil, yedek });
+        sira("yanıt gelmezse yedek modele geçilir", new[] { 0, 200 }, new[] { asil, yedek });
+        SahteBaglanti h0 = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 0, 0 }) };
+        Hata<AnalizException>("ikisi de yanıt vermezse", () => Gemini(h0), "zamanında"); Bak("  en çok 2 istek", h0.Sayi == 2); Bak("  düşünme düzeyi düşük", h0.Govde.Contains("\"thinkingLevel\":\"low\""));
+        using (CancellationTokenSource vazgec = new CancellationTokenSource(50))
+        {
+            SahteBaglanti hv = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 0, 200 }) }; bool iptalOldu = false;
+            try { Task.Run(() => new GeminiAnalizci(hv, () => Anahtar, 1, 5000).AnalizEtAsync(new HasarAnalizIstegi("Kasko", "", new[] { new byte[1] }), vazgec.Token)).GetAwaiter().GetResult(); }
+            catch (OperationCanceledException) { iptalOldu = true; }
+            Bak("Vazgeç hemen durdurur, yedek model denenmez", iptalOldu && hv.Sayi == 1);
+        }
         SahteBaglanti h1 = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 503, 503, 503, 503 }) };
         Hata<AnalizException>("ikisi de yoğunsa durur", () => Gemini(h1), "yoğun"); Bak("  en çok 4 istek", h1.Sayi == 4, h1.Sayi.ToString());
         SahteBaglanti h2 = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 429, 404 }) };
