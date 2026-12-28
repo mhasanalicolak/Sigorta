@@ -1,7 +1,7 @@
 # 🛡️ Sigorta Poliçe Yönetimi
 
 **Nesne Yönelimli Programlama – Dönem Projesi**
-**Öğrenci:** Muhammet Hasan Ali ÇOLAK · 363425016
+**Öğrenci:** Muhammet Hasan Ali ÇOLAK
 
 Kasko, trafik ve konut poliçelerinin **prim hesabını**, **müşteri** ve **hasar** kayıtlarını yöneten
 C# Windows Forms uygulaması. Proje; sınıf, kurucu, yıkıcı, kalıtım, çok şekillilik ve operatör yeniden
