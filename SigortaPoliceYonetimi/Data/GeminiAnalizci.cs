@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -69,6 +70,7 @@ namespace SigortaPoliceYonetimi.Data
         private static readonly HttpClient ortak = Istemci(new HttpClientHandler { AllowAutoRedirect = false });
         private readonly HttpClient http;
         private readonly Func<string> anahtarOku;
+        private readonly int beklemeMs;
 
         public string Ad { get { return "Gemini"; } }
         public bool DisariGonderir { get { return true; } }
@@ -76,39 +78,66 @@ namespace SigortaPoliceYonetimi.Data
         public GeminiAnalizci() : this(null, GeminiAnahtari.Oku) { }
 
         /// <summary>Testler gerçek servise gitmesin diye bağlantı ve anahtar dışarıdan verilebilir.</summary>
-        public GeminiAnalizci(HttpMessageHandler baglanti, Func<string> anahtar)
+        public GeminiAnalizci(HttpMessageHandler baglanti, Func<string> anahtar, int beklemeMs = 2000)
         {
+            this.beklemeMs = beklemeMs;
             http = baglanti == null ? ortak : Istemci(baglanti);
             anahtarOku = anahtar;
         }
 
         private static HttpClient Istemci(HttpMessageHandler h) { return new HttpClient(h) { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = 1024 * 1024 }; }
 
-        /// <summary>Model adı App.config'teki GeminiModel ile değiştirilebilir (Google modelleri zamanla yeniler).</summary>
-        private static string Model
+        /// <summary>Model adları App.config'teki GeminiModel ve GeminiYedekModel ile değiştirilebilir (Google modelleri zamanla yeniler).</summary>
+        private static string Model { get { return Ayar("GeminiModel", "gemini-3.8-flash"); } }
+        /// <summary>Asıl model yoğunsa ya da kullanım sınırı dolduysa denenir.</summary>
+        private static string YedekModel { get { return Ayar("GeminiYedekModel", "gemini-3.5-flash-lite"); } }
+
+        private static string Ayar(string ad, string varsayilan)
         {
-            get
-            {
-                string m = ConfigurationManager.AppSettings["GeminiModel"];
-                return string.IsNullOrWhiteSpace(m) ? "gemini-3.8-flash" : m.Trim();
-            }
+            string m = ConfigurationManager.AppSettings[ad];
+            return string.IsNullOrWhiteSpace(m) ? varsayilan : m.Trim();
         }
 
         public async Task<HasarAnalizi> AnalizEtAsync(HasarAnalizIstegi istek, CancellationToken iptal)
         {
-            string anahtar = anahtarOku(), govde;
-            HttpStatusCode kod;
+            string anahtar = anahtarOku(), govde = IstekGovdesi(istek);
+            KeyValuePair<int, string> ilkHata = default(KeyValuePair<int, string>);
+            List<string> modeller = new List<string> { Model };
+            if (YedekModel != Model) modeller.Add(YedekModel);
+            foreach (string model in modeller)
+                for (int deneme = 1; deneme <= DenemeSayisi; deneme++)
+                {
+                    KeyValuePair<int, string> y = await GonderAsync(model, anahtar, govde, iptal).ConfigureAwait(false);
+                    if (y.Key == 200) return Coz(y.Value);
+                    LogYazici.HataYaz(new HttpRequestException("Gemini kod " + y.Key + " " + Durum(y.Value) + ", model " + model + ", deneme " + deneme));
+                    if (ilkHata.Key == 0) ilkHata = y;
+                    bool yogun = y.Key >= 500;
+                    if (!yogun && y.Key != 429) throw HataCevir(ilkHata.Key, ilkHata.Value);
+                    if (!yogun) break;   // sınır doldu: beklemek yetmez, öbür modele geç
+                    if (deneme < DenemeSayisi) await Task.Delay(beklemeMs * deneme, iptal).ConfigureAwait(false);
+                }
+            throw HataCevir(ilkHata.Key, ilkHata.Value);
+        }
+
+        private const int DenemeSayisi = 2;
+
+        /// <summary>Google'ın hata yanıtındaki kısa durum adı (ör. UNAVAILABLE). Yanıtın geri kalanı kayda yazılmaz.</summary>
+        private static string Durum(string govde)
+        {
+            Match m = Regex.Match(govde ?? "", "\"status\"\\s*:\\s*\"([A-Z_]{3,40})\"");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        private async Task<KeyValuePair<int, string>> GonderAsync(string model, string anahtar, string icerik, CancellationToken iptal)
+        {
             try
             {
-                using (HttpRequestMessage m = new HttpRequestMessage(HttpMethod.Post, Adres + Uri.EscapeDataString(Model) + ":generateContent"))
+                using (HttpRequestMessage m = new HttpRequestMessage(HttpMethod.Post, Adres + Uri.EscapeDataString(model) + ":generateContent"))
                 {
                     m.Headers.Add("x-goog-api-key", anahtar);   // adrese yazılmaz: adresler kayıtlara düşebilir
-                    m.Content = new StringContent(IstekGovdesi(istek), Encoding.UTF8, "application/json");
+                    m.Content = new StringContent(icerik, Encoding.UTF8, "application/json");
                     using (HttpResponseMessage y = await http.SendAsync(m, iptal).ConfigureAwait(false))
-                    {
-                        kod = y.StatusCode;
-                        govde = await y.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    }
+                        return new KeyValuePair<int, string>((int)y.StatusCode, await y.Content.ReadAsStringAsync().ConfigureAwait(false));
                 }
             }
             catch (OperationCanceledException)
@@ -120,8 +149,6 @@ namespace SigortaPoliceYonetimi.Data
             {
                 throw new AnalizException("Yapay zeka servisine ulaşılamadı. İnternet bağlantısını kontrol edin; analiz olmadan da karar verebilirsiniz.", false, ex);
             }
-            if (kod != HttpStatusCode.OK) throw HataCevir((int)kod, govde);
-            return Coz(govde);
         }
 
         // ---------------- İstek ----------------

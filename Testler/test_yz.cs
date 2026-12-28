@@ -40,12 +40,14 @@ static class YzTesti
     /// <summary>İnternete çıkmayan bağlantı: isteği saklar, verilen yanıtı döndürür.</summary>
     class SahteBaglanti : HttpMessageHandler
     {
-        public string Govde, Adres, Baslik; public int Kod = 200; public string Yanit = ""; public Exception Firlat; public int Sayi;
+        public string Govde, Adres, Baslik; public int Kod = 200; public string Yanit = ""; public Exception Firlat; public int Sayi; public Queue<int> Kodlar = new Queue<int>(); public List<string> Modeller = new List<string>();
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage m, CancellationToken c)
         {
             Sayi++;
             Adres = m.RequestUri.ToString(); Govde = await m.Content.ReadAsStringAsync(); Baslik = string.Join(",", m.Headers.GetValues("x-goog-api-key"));
+            Modeller.Add(m.RequestUri.Segments.Last().Split(':')[0]);
             if (Firlat != null) throw Firlat;
+            if (Kodlar.Count > 0) { int k = Kodlar.Dequeue(); if (k != 200) return new HttpResponseMessage((HttpStatusCode)k) { Content = new StringContent("{}") }; }
             return new HttpResponseMessage((HttpStatusCode)Kod) { Content = new StringContent(Yanit) };
         }
     }
@@ -92,7 +94,7 @@ static class YzTesti
     }
 
     static HasarAnalizi Calistir(YzIslemleri y, int id) { return Task.Run(() => y.AnalizEtAsync(id, CancellationToken.None)).GetAwaiter().GetResult(); }
-    static HasarAnalizi Gemini(SahteBaglanti b) { HasarAnalizIstegi i = new HasarAnalizIstegi("Kasko", "tampon", new[] { new byte[] { 1, 2, 3 } }); return Task.Run(() => new GeminiAnalizci(b, () => Anahtar).AnalizEtAsync(i, CancellationToken.None)).GetAwaiter().GetResult(); }
+    static HasarAnalizi Gemini(SahteBaglanti b) { HasarAnalizIstegi i = new HasarAnalizIstegi("Kasko", "tampon", new[] { new byte[] { 1, 2, 3 } }); return Task.Run(() => new GeminiAnalizci(b, () => Anahtar, 1).AnalizEtAsync(i, CancellationToken.None)).GetAwaiter().GetResult(); }
     static object Tek(string sql) { return vt.ExecuteScalar(sql); }
     static bool Var(byte[] v, string s) { return System.Text.Encoding.GetEncoding(28591).GetString(v).Contains(s); }
 
@@ -171,6 +173,22 @@ static class YzTesti
             AnalizException ex = Hata<AnalizException>("hata kodu " + k[0] + " → " + k[2], () => Gemini(b), (string)k[2]);
             Bak("  iç bilgi ve anahtar sızmaz", ex != null && ex.AnahtarSorunu == (bool)k[3] && !ex.ToString().Contains("gizli-ic-bilgi") && !ex.ToString().Contains(Anahtar));
         }
+        const string asil = "gemini-3.8-flash", yedek = "gemini-3.5-flash-lite";
+        Action<string, int[], string[]> sira = (ad, gelen, beklenen) =>
+        {
+            SahteBaglanti s = new SahteBaglanti { Yanit = Zarf(Ic("true", "Cam", "Orta", "1", "x", "")), Kodlar = new Queue<int>(gelen) };
+            string sonuc; try { sonuc = Gemini(s).HasarTuru; } catch (AnalizException ex) { sonuc = ex.Message; }
+            Bak(ad, sonuc == "Cam" && s.Modeller.SequenceEqual(beklenen), sonuc + " / " + string.Join(",", s.Modeller));
+        };
+        sira("yoğunsa aynı model yeniden denenir", new[] { 503, 200 }, new[] { asil, asil });
+        sira("yoğunluk sürerse yedek modele geçilir", new[] { 503, 503, 200 }, new[] { asil, asil, yedek });
+        sira("sınır dolduysa beklemeden yedek model", new[] { 429, 200 }, new[] { asil, yedek });
+        SahteBaglanti h1 = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 503, 503, 503, 503 }) };
+        Hata<AnalizException>("ikisi de yoğunsa durur", () => Gemini(h1), "yoğun"); Bak("  en çok 4 istek", h1.Sayi == 4, h1.Sayi.ToString());
+        SahteBaglanti h2 = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 429, 404 }) };
+        Hata<AnalizException>("yedek de olmazsa ilk hata söylenir", () => Gemini(h2), "sınırı doldu");
+        SahteBaglanti h3 = new SahteBaglanti { Kodlar = new Queue<int>(new[] { 403 }) };
+        Hata<AnalizException>("anahtar hatasında yeniden denenmez", () => Gemini(h3), "geçersiz"); Bak("  tek istek", h3.Sayi == 1);
         b.Kod = 200; b.Firlat = new HttpRequestException("x"); Hata<AnalizException>("internet yok", () => Gemini(b), "İnternet");
         b.Firlat = new TaskCanceledException(); Hata<AnalizException>("zaman aşımı", () => Gemini(b), "zamanında");
     }

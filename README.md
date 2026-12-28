@@ -191,7 +191,7 @@ Yeni eklenen fotoğraflar veritabanında (`HasarFotograflari.Veri`) saklanır. T
 
 | Özellik | Açıklama |
 |---|---|
-| **Yapay zeka hasar analizi** | Hasar penceresinde "Fotoğrafı analiz et": Gemini hasar türü, şiddet (Hafif / Orta / Ağır), yaklaşık tutar, özet ve uyarı önerir; kararı uzman verir. Ad, TC, telefon ve plaka alanları gönderilmez, fotoğrafın konum bilgisi silinir, göndermeden önce onay istenir. API anahtarını yönetici programdan girer (Hesap ayarları); kodda ve GitHub'da yoktur. `IHasarAnalizci` arayüzü sayesinde başka bir model de takılabilir. (`Data/GeminiAnalizci.cs`, `Data/YzIslemleri.cs`, `Models/HasarAnalizi.cs`) |
+| **Yapay zeka hasar analizi** | Hasar penceresinde "Fotoğrafı analiz et": Gemini hasar türü, şiddet (Hafif / Orta / Ağır), yaklaşık tutar, özet ve uyarı önerir; kararı uzman verir. Ad, TC, telefon ve plaka alanları gönderilmez, fotoğrafın konum bilgisi silinir, göndermeden önce onay istenir. API anahtarını yönetici programdan girer (Hesap ayarları); kodda ve GitHub'da yoktur. Google yoğunsa yeniden dener, olmazsa yedek modele geçer. `IHasarAnalizci` arayüzü sayesinde başka bir model de takılabilir. (`Data/GeminiAnalizci.cs`, `Data/YzIslemleri.cs`, `Models/HasarAnalizi.cs`) |
 
 ## 🗺️ Yol haritası (gelecek güncellemeler)
 
