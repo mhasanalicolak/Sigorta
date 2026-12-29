@@ -1,6 +1,7 @@
 using System;
 using System.Data;
 using System.Security.Cryptography;
+using SigortaPoliceYonetimi.Models;
 
 namespace SigortaPoliceYonetimi.Data
 {
@@ -22,6 +23,7 @@ namespace SigortaPoliceYonetimi.Data
                 throw new ArgumentException("Bilinmeyen QR amacı: " + amac, nameof(amac));
             if (amac == Fotograf && hasarId == null)
                 throw new ArgumentException("Fotoğraf QR'ı için hasar seçilmelidir.", nameof(hasarId));
+            if (amac == Fotograf) Oturum.YetkiIste(KullaniciRolu.Acente, KullaniciRolu.HasarUzmani);   // giriş QR'ı oturumdan önce üretilir
 
             string token = RastgeleToken();
             vt.ExecuteNonQuery(@"
@@ -84,6 +86,7 @@ namespace SigortaPoliceYonetimi.Data
         /// <summary>Hasarın fotoğraf sayısı (telefondan yeni fotoğraf geldi mi anlamak için).</summary>
         public int FotografSayisi(int hasarId)
         {
+            Oturum.YetkiIste(KullaniciRolu.Acente, KullaniciRolu.HasarUzmani);
             return Convert.ToInt32(vt.ExecuteScalar("SELECT COUNT(*) FROM HasarFotograflari WHERE HasarId = @h",
                 VeriTabani.Parametre("@h", hasarId)));
         }

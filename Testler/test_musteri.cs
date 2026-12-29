@@ -47,7 +47,7 @@ class V3Musteri
     static int YeniHesap()
     {
         string ad = "e7_" + Ek + "_" + (++sayac);
-        int id = new KayitIslemleri().KayitOl("Test Müşteri", ad + "@ornek.com", ad, "Deneme123!", true, true);
+        int id = new KayitIslemleri().KayitOl("Test", "Müşteri", ad + "@ornek.com", ad, "Deneme123!", true, true);
         DogrulamaIslemleri d = new DogrulamaIslemleri();
         if (!d.Dogrula(id, DogrulamaIslemleri.Kayit, d.KodUret(id, DogrulamaIslemleri.Kayit))) throw new Exception("Doğrulama olmadı");
         new KullaniciIslemleri().OturumuBaslat(id, "Giris");

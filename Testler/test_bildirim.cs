@@ -69,7 +69,7 @@ class V3Bildirim
         Sql("DELETE FROM Odemeler WHERE PoliceId IN (1, 4) ");
         Sql("INSERT INTO TaksitPlani (PoliceId, TaksitNo, VadeTarihi, Tutar) SELECT 1, 1, DATEADD(DAY, -6, CAST(GETDATE() AS DATE)), 100 UNION ALL SELECT 1, 2, DATEADD(DAY, -4, CAST(GETDATE() AS DATE)), 1500.5 UNION ALL SELECT 1, 3, CAST(GETDATE() AS DATE), 100 UNION ALL SELECT 1, 4, DATEADD(DAY, -45, CAST(GETDATE() AS DATE)), 100 UNION ALL SELECT 4, 1, DATEADD(DAY, -4, CAST(GETDATE() AS DATE)), 100");
         Sql("INSERT INTO Odemeler (PoliceId, Tutar, OdemeTarihi, TaksitNo, OdemeTuru) VALUES (1, 100, CAST(GETDATE() AS DATE), 1, N'Nakit')");
-        Sql("INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, AdSoyad, Rol, MusteriId) VALUES (N'bldmusteri', 'x', N'Test Müşteri', N'Musteri', 1), (N'bldbaska', 'x', N'Test Bağsız', N'Musteri', NULL)");
+        Sql("INSERT INTO Kullanicilar (KullaniciAdi, SifreHash, Ad, Soyad, Rol, MusteriId) VALUES (N'bldmusteri', 'x', N'Test', N'Müşteri', N'Musteri', 1), (N'bldbaska', 'x', N'Test', N'Bağsız', N'Musteri', NULL)");
         Kullanici musteri = new Kullanici(Sayi("SELECT KullaniciId FROM Kullanicilar WHERE KullaniciAdi = N'bldmusteri'"), "bldmusteri", "Test Müşteri", "Musteri", 1);
         Kullanici bagsiz = new Kullanici(Sayi("SELECT KullaniciId FROM Kullanicilar WHERE KullaniciAdi = N'bldbaska'"), "bldbaska", "Test Bağsız", "Musteri");
 

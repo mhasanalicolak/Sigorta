@@ -38,6 +38,7 @@ namespace SigortaPoliceYonetimi.Forms
             kutuSifre = new GirisKutusu(txtSifre) { Name = "kutuSifre", TabIndex = 1 };
             pnlForm.Controls.Add(kutuKullanici);
             pnlForm.Controls.Add(kutuSifre);
+            SifreGoster.Ekle(txtSifre);
 
             pnlBaslik.BackColor = Tema.MenuZemini;
             Tema.MarkaSusle(pnlBaslik);

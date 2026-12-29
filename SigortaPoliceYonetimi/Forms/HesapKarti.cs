@@ -28,7 +28,8 @@ namespace SigortaPoliceYonetimi.Forms
         private const int KartBasi = 60;       // kart yüksekliği
         private const int PanelBoslugu = 8;    // panel ile kart arası
 
-        private readonly string adSoyad, rol, basHarf;
+        private readonly string rol;
+        private string adSoyad, basHarf;
         private readonly Font adFont = new Font("Segoe UI Semibold", 10F);
         private readonly Font kucukFont = new Font("Segoe UI", 8.5F);
         private readonly Font harfFont = new Font("Segoe UI Semibold", 10F);
@@ -43,6 +44,14 @@ namespace SigortaPoliceYonetimi.Forms
 
         /// <summary>Kartın yüksekliği (sabit).</summary>
         public int KartYuksekligi { get { return KartBasi; } }
+
+        /// <summary>Kişi kendi adını değiştirince karttaki ad ve baş harfler yenilenir.</summary>
+        public void AdGoster(string yeniAd)
+        {
+            adSoyad = yeniAd ?? "";
+            basHarf = Avatar.BasHarfler(adSoyad);
+            Invalidate();
+        }
 
         public HesapKarti(string adSoyad, string rol)
         {

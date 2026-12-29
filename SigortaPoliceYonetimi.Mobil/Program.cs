@@ -14,7 +14,7 @@ using SigortaPoliceYonetimi.Mobil;
 //   /q/{token}      masaüstündeki QR ile girişi telefondan onaylar
 //   /foto/{token}   masaüstündeki QR ile mevcut hasara fotoğraf ekler
 
-const string DenemeSiniri = "deneme";
+const string DenemeSiniri = "deneme", YuklemeSiniri = "yukleme";
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(builder.Configuration["Adres"] ?? "http://0.0.0.0:5080");
@@ -28,6 +28,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(DenemeSiniri, c => RateLimitPartition.GetSlidingWindowLimiter(
         c.Connection.RemoteIpAddress?.ToString() ?? "",
         _ => new SlidingWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(10), SegmentsPerWindow = 10 }));
+    // Fotoğraf yükleme ayrı sayılır: fotoğraf gönderen kişi giriş hakkını harcamasın
+    o.AddPolicy(YuklemeSiniri, c => RateLimitPartition.GetSlidingWindowLimiter(
+        c.Connection.RemoteIpAddress?.ToString() ?? "",
+        _ => new SlidingWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10), SegmentsPerWindow = 10 }));
     o.OnRejected = async (r, iptal) =>
     {
         r.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -57,7 +61,7 @@ app.Use(async (c, sonraki) =>
         {
             KullaniciHatasi => (400, ex.Message),
             BadHttpRequestException { StatusCode: 413 } => (413, Veri.CokBuyukMesaji),
-            BadHttpRequestException or InvalidDataException => (400, "Gönderilen bilgiler okunamadı. Sayfayı yenileyip tekrar deneyin."),
+            BadHttpRequestException or InvalidDataException or IOException => (400, "Gönderilen bilgiler okunamadı. Sayfayı yenileyip tekrar deneyin."),
             SqlException s when s.Class >= 17 || s.Number is -2 or 4060 or 18456
                 => (503, "Bilgisayardaki kayıtlara şu an ulaşılamıyor. Biraz sonra tekrar deneyin."),
             _ => (500, "Beklenmeyen bir sorun oluştu. Tekrar deneyin.")
@@ -141,7 +145,7 @@ app.MapPost("/api/qr/{token}/foto", async (string token, HttpContext c, Veri ver
     var form = await FormOku(c);
     int adet = await veri.QrFotografEkleAsync(token, form.Files.GetFiles("fotograflar"));
     return Results.Ok(new { adet });
-}).DisableAntiforgery();
+}).RequireRateLimiting(YuklemeSiniri).DisableAntiforgery();
 
 app.Run();
 

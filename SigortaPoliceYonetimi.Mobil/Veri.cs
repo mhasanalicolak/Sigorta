@@ -18,6 +18,8 @@ public class KullaniciHatasi(string mesaj) : Exception(mesaj);
 public class Veri(IConfiguration ayar, ILogger<Veri> gunluk)
 {
     public const int EnCokFotograf = 10;
+    /// <summary>QR ile fotoğraf eklenirken bir hasarda birikebilecek en çok fotoğraf.</summary>
+    public const int EnCokHasarFotografi = 10;
     public const long EnBuyukFotograf = 10 * 1024 * 1024;   // 10 MB
     public const long EnBuyukToplam = 30 * 1024 * 1024;     // 30 MB
     public const string CokBuyukMesaji = "Fotoğrafların toplamı en fazla 30 MB olabilir. Daha az fotoğrafla tekrar deneyin.";
@@ -185,11 +187,18 @@ public class Veri(IConfiguration ayar, ILogger<Veri> gunluk)
 
         await using var b = await AcAsync();
         await using var islem = (SqlTransaction)await b.BeginTransactionAsync();
-        await using (var k = new SqlCommand("SELECT Durum FROM Hasarlar WHERE HasarId = @id", b, islem))
+        await using (var k = new SqlCommand("SELECT Durum FROM Hasarlar WITH (UPDLOCK, HOLDLOCK) WHERE HasarId = @id", b, islem))
         {
             k.Parameters.AddWithValue("@id", hasarId);
             if ((await k.ExecuteScalarAsync()) as string != "Beklemede")
                 throw new KullaniciHatasi("Bu hasar karara bağlanmış; fotoğraf eklenemez.");
+        }
+        // Hasar satırı kilitli: aynı anda gelen yüklemeler sınırı birlikte aşamaz
+        await using (var k = new SqlCommand("SELECT COUNT(*) FROM HasarFotograflari WHERE HasarId = @id", b, islem))
+        {
+            k.Parameters.AddWithValue("@id", hasarId);
+            if ((int)(await k.ExecuteScalarAsync())! + fotograflar.Count > EnCokHasarFotografi)
+                throw new KullaniciHatasi("Bir hasara telefondan en çok " + EnCokHasarFotografi + " fotoğraf eklenebilir.");
         }
         await FotograflariYazAsync(b, islem, hasarId, fotograflar);
         await LogAsync(b, islem, null, "FotografEkleTelefon",

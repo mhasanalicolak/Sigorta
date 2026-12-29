@@ -151,6 +151,65 @@ namespace SigortaPoliceYonetimi.Data
             return k;
         }
 
+        // ---------------- Ekran kilidi (oturum açık kalır) ----------------
+
+        /// <summary>Ekran kilidinin log adları; "Önceki giriş" bilgisini değiştirmesin diye giriş kayıtlarından ayrıdır.</summary>
+        internal const string EkranKilitlendi = "EkranKilitlendi", EkranKilidiAcildi = "EkranKilidiAcildi", EkranKilidiHatali = "EkranKilidiHatali";
+
+        /// <summary>Ekran kilitlenince log yazar.</summary>
+        /// <param name="elle">Kişi Ctrl+L ile kendisi kilitlediyse true.</param>
+        public void EkranKilidiLogla(bool elle)
+        {
+            if (Oturum.Aktif == null) return;
+            Logla(EkranKilitlendi, elle ? "Kullanıcı ekranı kilitledi." : "Bilgisayar kullanılmadığı için ekran kilitlendi.", Oturum.KullaniciId);
+        }
+
+        /// <summary>
+        /// Oturumdaki kişinin şifresini denetler; doğruysa ekran kilidi açılabilir. Yanlış şifre giriş ekranıyla ortak sayaca
+        /// yazılır ve false döner; hesap kapalı ya da kilitliyse <see cref="GirisReddedildiException"/> fırlatılır.
+        /// </summary>
+        public bool EkranKilidiniAc(string sifre)
+        {
+            if (Oturum.Aktif == null) throw new GirisReddedildiException("Oturumunuz kapanmış. Yeniden giriş yapın.");
+            if (string.IsNullOrEmpty(sifre)) throw new ArgumentException("Şifrenizi yazın.", nameof(sifre));
+            int id = Oturum.Aktif.KullaniciId;
+
+            string ozet = AcikHesapOzeti(id);
+            if (!SifreDogru(sifre, ozet))
+            {
+                object kalan = HataliDenemeYaz(id);
+                Logla(EkranKilidiHatali, "Ekran kilidinde yanlış şifre yazıldı.", id);
+                if (kalan != null && kalan != DBNull.Value)
+                {
+                    Logla("HesapKilitlendi", EnCokHataliDeneme + " hatalı deneme: hesap " + KilitDakika + " dakika kilitlendi.", id);
+                    KilitliyseReddet(kalan);
+                }
+                return false;
+            }
+
+            // Denetim sürerken hesap kapatıldıysa, kilitlendiyse ya da şifre değiştiyse ekran açılmaz
+            if (vt.ExecuteNonQuery(@"UPDATE Kullanicilar SET HataliGirisSayisi = 0, KilitBitis = NULL
+                    WHERE KullaniciId = @id AND Aktif = 1 AND SifreHash = @ozet AND (KilitBitis IS NULL OR KilitBitis <= GETDATE())",
+                    VeriTabani.Parametre("@id", id), VeriTabani.Parametre("@ozet", ozet)) == 0)
+            {
+                AcikHesapOzeti(id);
+                throw new GirisReddedildiException("Hesabınız bu sırada değişti. Yeniden deneyin.");
+            }
+            Logla(EkranKilidiAcildi, "Kilit açıldı: " + Oturum.Aktif + " kaldığı yerden devam etti.", id);
+            return true;
+        }
+
+        /// <summary>Kullanıma açık hesabın şifre özeti; hesap kapalı ya da kilitliyse reddeder.</summary>
+        private string AcikHesapOzeti(int kullaniciId)
+        {
+            DataTable t = vt.ExecuteQuery(@"SELECT SifreHash, Aktif, DATEDIFF(SECOND, GETDATE(), KilitBitis) AS KilitSaniye
+                FROM Kullanicilar WHERE KullaniciId = @id", VeriTabani.Parametre("@id", kullaniciId));
+            if (t.Rows.Count == 0 || !Convert.ToBoolean(t.Rows[0]["Aktif"]))
+                throw new GirisReddedildiException("Bu hesap kullanıma kapatılmış. Yöneticinize başvurun.");
+            KilitliyseReddet(t.Rows[0]["KilitSaniye"]);
+            return t.Rows[0]["SifreHash"].ToString();
+        }
+
         /// <summary>Oturumu kapatır ve loglar. Log yazılamasa da oturum kapanır.</summary>
         public void CikisYap()
         {
@@ -354,8 +413,13 @@ namespace SigortaPoliceYonetimi.Data
             {
                 tamam = DogrulamaIslemleri.KodDenetle(b, id.Value, DogrulamaIslemleri.SifreSifirla, kod, true);
                 if (!tamam) return;
-                b.ExecuteNonQuery("UPDATE Kullanicilar SET SifreHash = @ozet, HataliGirisSayisi = 0, KilitBitis = NULL WHERE KullaniciId = @id",
-                    VeriTabani.Parametre("@ozet", ozet), VeriTabani.Parametre("@id", id.Value));
+                // Yöneticinin verdiği şifre yeniden yazıldıysa ilk girişteki zorunlu değişim kalkmaz
+                DataRow eski = b.ExecuteQuery("SELECT SifreHash, SifreDegismeli FROM Kullanicilar WITH (UPDLOCK) WHERE KullaniciId = @id",
+                    VeriTabani.Parametre("@id", id.Value)).Rows[0];
+                bool degismeli = Convert.ToBoolean(eski["SifreDegismeli"]) && SifreDogru(yeniSifre, eski["SifreHash"].ToString());
+                b.ExecuteNonQuery(@"UPDATE Kullanicilar SET SifreHash = @ozet, SifreDegismeli = @degismeli, HataliGirisSayisi = 0, KilitBitis = NULL
+                    WHERE KullaniciId = @id",
+                    VeriTabani.Parametre("@ozet", ozet), VeriTabani.Parametre("@degismeli", degismeli), VeriTabani.Parametre("@id", id.Value));
                 DogrulamaIslemleri.LogEkle(b, id.Value, "SifreSifirlandi", "Şifre, doğrulama koduyla sıfırlandı.");
             });
             if (!tamam) return false;
@@ -385,6 +449,7 @@ namespace SigortaPoliceYonetimi.Data
         /// <summary>Oturumdaki kullanıcıya Google hesabını bağlar. Aynı hesap başka kullanıcıya bağlıysa reddedilir.</summary>
         public void GoogleHesabiBagla(int kullaniciId, string eposta)
         {
+            HesapIslemleri.KendisiMi(kullaniciId);
             if (string.IsNullOrWhiteSpace(eposta) || !eposta.Contains("@"))
                 throw new ArgumentException("Geçerli bir e-posta adresi gelmedi.", nameof(eposta));
             eposta = eposta.Trim().ToLowerInvariant();
@@ -405,6 +470,7 @@ namespace SigortaPoliceYonetimi.Data
         /// <summary>Kullanıcıya bağlı Google hesabı (yoksa null).</summary>
         public string BagliGoogleHesabi(int kullaniciId)
         {
+            HesapIslemleri.KendisiMi(kullaniciId);
             object e = vt.ExecuteScalar("SELECT Eposta FROM Kullanicilar WHERE KullaniciId = @id",
                 VeriTabani.Parametre("@id", kullaniciId));
             return e == null || e == DBNull.Value ? null : e.ToString();
@@ -413,6 +479,7 @@ namespace SigortaPoliceYonetimi.Data
         /// <summary>Kullanıcıya Bluetooth ile eşleşmiş telefonunu bağlar (QR girişinde yakınlık kontrolü için).</summary>
         public void TelefonBagla(int kullaniciId, string bluetoothAdres, string cihazAdi)
         {
+            HesapIslemleri.KendisiMi(kullaniciId);
             if (string.IsNullOrWhiteSpace(bluetoothAdres))
                 throw new ArgumentException("Telefonun Bluetooth adresi boş olamaz.", nameof(bluetoothAdres));
 
@@ -427,6 +494,7 @@ namespace SigortaPoliceYonetimi.Data
         /// <summary>Kullanıcının bağlı telefonunu kaldırır (QR girişinde Bluetooth kontrolü yapılmaz).</summary>
         public void TelefonKaldir(int kullaniciId)
         {
+            HesapIslemleri.KendisiMi(kullaniciId);
             vt.ExecuteNonQuery(
                 "UPDATE Kullanicilar SET BluetoothAdres = NULL, BluetoothCihaz = NULL WHERE KullaniciId = @id",
                 VeriTabani.Parametre("@id", kullaniciId));

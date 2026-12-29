@@ -6,7 +6,7 @@
 Kasko, trafik ve konut poliçelerinin **prim hesabını**, **müşteri** ve **hasar** kayıtlarını yöneten
 C# Windows Forms uygulaması. Proje; sınıf, kurucu, yıkıcı, kalıtım, çok şekillilik ve operatör yeniden
 tanımlama konularını **SQL Server + DataGridView** ile birlikte uygular.
-Ek olarak **telefon kamerasıyla hasar fotoğrafı yükleme** içerir. **Yapay zeka ile hasar ön analizi** planlanmıştır, henüz yapılmadı.
+Ek olarak **telefon kamerasıyla hasar fotoğrafı yükleme** içerir. **Yapay zeka (Gemini)** hasar fotoğrafının ön analizini yapar; kararı uzman verir.
 
 | | |
 |---|---|
@@ -26,7 +26,7 @@ Ek olarak **telefon kamerasıyla hasar fotoğrafı yükleme** içerir. **Yapay z
 | **2** | Sınıflar, kurucular, veri erişimi | `VeriTabani` sınıfı, müşteri ve poliçe CRUD ekranları (DataGridView) | ✅ Tamamlandı |
 | **3** | Kalıtım ve çok şekillilik | `Police` → `KaskoPolice` / `TrafikPolice` / `KonutPolice`, `virtual PrimHesapla()` | ✅ Tamamlandı |
 | **4** | Operatörler ve kaynak temizliği | `Prim` operatörleri, `IDisposable`/yıkıcı + log, hasar onay/red ekranı | ✅ Tamamlandı (v2) |
-| **5** | İş kuralları, raporlar, filtreleme + **yapay zeka ve telefon** | Raporlar, arama/filtre, doğrulamalar | ✅ Tamamlandı (v2) · telefon bağlantısı yapıldı, yapay zeka henüz yapılmadı |
+| **5** | İş kuralları, raporlar, filtreleme + **yapay zeka ve telefon** | Raporlar, arama/filtre, doğrulamalar | ✅ Tamamlandı (v2) · telefon bağlantısı yapıldı, yapay zeka ön analizi yapıldı |
 | 6 | Test, dokümantasyon, sunum | Test senaryoları, rapor, demo | ⏳ |
 
 ---
@@ -49,7 +49,7 @@ Ek olarak **telefon kamerasıyla hasar fotoğrafı yükleme** içerir. **Yapay z
 - **Müşteri** → kendi poliçe, hasar ve ödemeleri; hasar bildirme, ön teklif
 
 ```
-Müşteri → Poliçe düzenle (prim hesapla) → Ödeme → Hasar kaydı → Telefondan fotoğraf → (planlanan: yapay zeka ön analizi) → Uzman onay/red
+Müşteri → Poliçe düzenle (prim hesapla) → Ödeme → Hasar kaydı → Telefondan fotoğraf → Yapay zeka ön analizi (isteğe bağlı) → Uzman onay/red
 ```
 
 ### Sınıf hiyerarşisi (özet)
@@ -187,11 +187,11 @@ Telefon sayfaları ayrı bir ASP.NET Core projesidir (`SigortaPoliceYonetimi.Mob
 Yeni eklenen fotoğraflar veritabanında (`HasarFotograflari.Veri`) saklanır. Telefon sunucusu kapalıysa masaüstü uygulaması
 `Mobil\SigortaPoliceYonetimi.Mobil.exe`'yi kendisi başlatır (kısayol sürümünde) ve kapanırken kendi başlattığını durdurur.
 
-## 🤖 Yapay Zeka (henüz yapılmadı)
+## 🤖 Yapay Zeka
 
 | Özellik | Açıklama |
 |---|---|
-| **Yapay zeka hasar analizi** | Planlanan: fotoğraftan hasar türü, şiddeti (Hafif / Orta / Ağır) ve tahmini tutar önerilecek, son kararı hasar uzmanı verecek. Veritabanı alanları hazır (`Hasarlar.Yz*`) ama bu alanları dolduran kod yok; dolu değerler örnek veridir. |
+| **Yapay zeka hasar analizi** | Hasar penceresinde "Fotoğrafı analiz et": Gemini hasar türü, şiddet (Hafif / Orta / Ağır), yaklaşık tutar, özet ve uyarı önerir; kararı uzman verir. Ad, TC, telefon ve plaka alanları gönderilmez, fotoğrafın konum bilgisi silinir, göndermeden önce onay istenir. API anahtarını yönetici programdan girer (Hesap ayarları); kodda ve GitHub'da yoktur. Google yoğunsa yeniden dener, olmazsa yedek modele geçer. `IHasarAnalizci` arayüzü sayesinde başka bir model de takılabilir. (`Data/GeminiAnalizci.cs`, `Data/YzIslemleri.cs`, `Models/HasarAnalizi.cs`) |
 
 ## 🗺️ Yol haritası (gelecek güncellemeler)
 
@@ -214,7 +214,7 @@ Ayrıntılar: [`docs/YOL_HARITASI.md`](docs/YOL_HARITASI.md)
    telefon sayfaları için ayrıca .NET 10 SDK.
 2. **Veritabanı:** `Veritabani/SigortaDB.sql` dosyasını SQL Server Management Studio'da açıp çalıştırın (F5).
    `SigortaDB` zaten kuruluysa script veriler silinmesin diye kendini durdurur; her şeyi silip sıfırdan kurmak için scriptin başındaki `SifirdanKur` satırı açılır.
-   Eski bir `SigortaDB` kullanılıyorsa önce yedek alın, sonra verileri silmeden `Veritabani/Guncelleme_01_GoogleEposta.sql`, `Guncelleme_02_Bluetooth.sql` ve `Guncelleme_03.sql` sırayla çalıştırılır.
+   Eski bir `SigortaDB` kullanılıyorsa önce yedek alın, sonra verileri silmeden `Veritabani/Guncelleme_01_GoogleEposta.sql`, `Guncelleme_02_Bluetooth.sql`, `Guncelleme_03.sql` ve `Guncelleme_04.sql` sırayla çalıştırılır.
    03'ün içinde veritabanı adı yoktur: SSMS'te üstteki listeden `SigortaDB`'yi seçin ya da komut satırında adını verin:
    `sqlcmd -S SUNUCU_ADI -E -C -d SigortaDB -i Veritabani\Guncelleme_03.sql`
 3. **Bağlantı dizesi:** `SigortaPoliceYonetimi/App.config` içindeki `Data Source` değerini kendi sunucunuza göre düzenleyin

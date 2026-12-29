@@ -33,7 +33,7 @@ class V3Kimlik
 
     static string Ad(string k) { return "t_" + k + Ek; }
     static string Posta(string k) { return "t_" + k + Ek + "@ornek.com"; }
-    static int Kaydet(string k) { return ki.KayitOl("Test Kişi", Posta(k), Ad(k), Sifre, true, true); }
+    static int Kaydet(string k) { return ki.KayitOl("Test", "Kişi", Posta(k), Ad(k), Sifre, true, true); }
     static void BeklemeyiGec(int id) { Sql("UPDATE DogrulamaKodlari SET OlusturmaTarihi = DATEADD(SECOND, -61, OlusturmaTarihi) WHERE KullaniciId = @0", id); }
     static string Yanlis(string kod) { return kod == "111111" ? "222222" : "111111"; }
 
@@ -88,35 +88,39 @@ class V3Kimlik
     static void KayitKurallari()
     {
         string p = Posta("k"), a = Ad("k");
-        Kural("ad soyad boş", "AdSoyad", () => ki.KayitOl(" ", p, a, Sifre, true, true));
-        Kural("ad soyad 81 karakter", "AdSoyad", () => ki.KayitOl(new string('a', 81), p, a, Sifre, true, true));
+        Kural("ad boş", "Ad", () => ki.KayitOl(" ", "Soyad", p, a, Sifre, true, true));
+        Kural("ad 51 karakter", "Ad", () => ki.KayitOl(new string('a', 51), "Soyad", p, a, Sifre, true, true));
+        Kural("soyad boş (yalnız ad yazılmış)", "Soyad", () => ki.KayitOl("Hasan", " ", p, a, Sifre, true, true));
+        Kural("soyad tek harf", "Soyad", () => ki.KayitOl("Hasan", "Ç", p, a, Sifre, true, true));
+        Kural("adda rakam", "Ad", () => ki.KayitOl("Hasan1", "Kaya", p, a, Sifre, true, true));
+        Bak("iki isim, kesme ve tire serbest", Kullanici.AdKurali("  Ayşe   Nur ", "Adı") == null && Kullanici.AdKurali("O'Neil-Kaya", "Soyadı") == null && Kullanici.AdDuzelt("  Ayşe   Nur ") == "Ayşe Nur");
         foreach (string e in new[] { "", "abc", "a@b", "a b@c.com", "a@@b.com", "a@b.com\r\nBcc: x@y.com", "a@b..com", new string('a', 95) + "@b.com" })
         {
             string ep = e;
-            Kural("e-posta uygun değil (" + ep.Replace("\r\n", "|").Substring(0, Math.Min(12, ep.Length)) + ")", "Eposta", () => ki.KayitOl("Test Kişi", ep, a, Sifre, true, true));
+            Kural("e-posta uygun değil (" + ep.Replace("\r\n", "|").Substring(0, Math.Min(12, ep.Length)) + ")", "Eposta", () => ki.KayitOl("Test", "Kişi", ep, a, Sifre, true, true));
         }
         foreach (string u in new[] { "ab", new string('a', 31), "ali@veli", "ali veli", "ali-veli" })
         {
             string ad = u;
-            Kural("kullanıcı adı uygun değil (" + ad + ")", "KullaniciAdi", () => ki.KayitOl("Test Kişi", p, ad, Sifre, true, true));
+            Kural("kullanıcı adı uygun değil (" + ad + ")", "KullaniciAdi", () => ki.KayitOl("Test", "Kişi", p, ad, Sifre, true, true));
         }
-        Kural("kısa şifre", "Sifre", () => ki.KayitOl("Test Kişi", p, a, "abc12", true, true));
-        Kural("rakamsız şifre", "Sifre", () => ki.KayitOl("Test Kişi", p, a, "abcdefgh", true, true));
-        Kural("KVKK onaysız", "Kvkk", () => ki.KayitOl("Test Kişi", p, a, Sifre, false, true));
-        Kural("sözleşme onaysız", "Sozlesme", () => ki.KayitOl("Test Kişi", p, a, Sifre, true, false));
-        Bak("eksiklerin hepsi birlikte listelenir", KayitIslemleri.Denetle("", "", "", "", false, false).Count == 6);
+        Kural("kısa şifre", "Sifre", () => ki.KayitOl("Test", "Kişi", p, a, "abc12", true, true));
+        Kural("rakamsız şifre", "Sifre", () => ki.KayitOl("Test", "Kişi", p, a, "abcdefgh", true, true));
+        Kural("KVKK onaysız", "Kvkk", () => ki.KayitOl("Test", "Kişi", p, a, Sifre, false, true));
+        Kural("sözleşme onaysız", "Sozlesme", () => ki.KayitOl("Test", "Kişi", p, a, Sifre, true, false));
+        Bak("eksiklerin hepsi birlikte listelenir", KayitIslemleri.Denetle("", "", "", "", "", false, false).Count == 7);
     }
 
     static void Kayit()
     {
-        int id = ki.KayitOl("  Test Kişi ", Posta("A").ToUpperInvariant(), Ad("A"), Sifre, true, true);
+        int id = ki.KayitOl("  Test", "Kişi ", Posta("A").ToUpperInvariant(), Ad("A"), Sifre, true, true);
         Bak("rol Musteri, doğrulanmamış, e-posta küçük harf", (int)Tek(@"SELECT COUNT(*) FROM Kullanicilar WHERE KullaniciId = @0 AND Rol = N'Musteri'
             AND EpostaDogrulandi = 0 AND AdSoyad = N'Test Kişi' AND Eposta COLLATE Latin1_General_BIN = @1", id, Posta("a").ToLowerInvariant()) == 1);
         Bak("şifre özet olarak saklanır", Tek("SELECT SifreHash FROM Kullanicilar WHERE KullaniciId = @0", id).ToString().StartsWith("pbkdf2$"));
         Bak("iki onay sürümüyle yazıldı", (int)Tek("SELECT COUNT(DISTINCT Tur) FROM Onaylar WHERE KullaniciId = @0 AND MetinSurumu = @1", id, KayitIslemleri.MetinSurumu) == 2);
         Bak("log kullanıcı numarasıyla yazıldı", (int)Tek("SELECT COUNT(*) FROM Loglar WHERE KullaniciId = @0 AND Islem = N'KayitOl'", id) == 1);
-        Kural("aynı kullanıcı adı", "KullaniciAdi", () => ki.KayitOl("Test Kişi", Posta("b"), Ad("A").ToUpperInvariant(), Sifre, true, true));
-        Kural("aynı e-posta", "Eposta", () => ki.KayitOl("Test Kişi", Posta("a"), Ad("b"), Sifre, true, true));
+        Kural("aynı kullanıcı adı", "KullaniciAdi", () => ki.KayitOl("Test", "Kişi", Posta("b"), Ad("A").ToUpperInvariant(), Sifre, true, true));
+        Kural("aynı e-posta", "Eposta", () => ki.KayitOl("Test", "Kişi", Posta("a"), Ad("b"), Sifre, true, true));
     }
 
     static void EszamanliKayit()
@@ -129,7 +133,7 @@ class V3Kimlik
             Task.WaitAll(Enumerable.Range(0, 6).Select(i => Task.Factory.StartNew(() =>
             {
                 hazir.SignalAndWait();
-                try { ki.KayitOl("Test Kişi", epostaAyni ? Posta("es") : Posta("eş".Replace("ş", "s") + "x" + i), epostaAyni ? Ad("y" + i) : Ad("es"), Sifre, true, true); sonuc.Add("OK"); }
+                try { ki.KayitOl("Test", "Kişi", epostaAyni ? Posta("es") : Posta("eş".Replace("ş", "s") + "x" + i), epostaAyni ? Ad("y" + i) : Ad("es"), Sifre, true, true); sonuc.Add("OK"); }
                 catch (KayitHatasiException ex) { sonuc.Add(ex.Alan); }
                 catch (Exception ex) { sonuc.Add("HAM:" + ex.GetType().Name + " " + ex.Message); }
             }, TaskCreationOptions.LongRunning)).ToArray());

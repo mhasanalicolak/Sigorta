@@ -75,7 +75,7 @@ namespace SigortaPoliceYonetimi.Forms
             lblPoliceBilgi.Height = 34;
             lblKapsam.Height = 32;
             txtAciklama.Height = 36;   // yuvarlak çerçeveyle pencere 1366x768 ekrana sığsın
-            lblYz.Height = 18;
+            lblYz.Height = PencereDuzeni.ButonYuksekligi;
             PencereDuzeni.KartDoldur(grpBildirim, sutun, lblPolice, cmbPolice, null, lblPoliceBilgi, lblTarih, dtpTarih,
                 lblTalep, nudTalep, lblAciklama, txtAciklama, null, lblKapsam);
 
@@ -111,6 +111,13 @@ namespace SigortaPoliceYonetimi.Forms
 
             // Hasar uzmanı kararı: YZ ön analizi, onaylanan tutar (yanında Onayla / Reddet), karar notu
             PencereDuzeni.KartDoldur(grpKarar, tam, null, lblYz, lblOnaylanan, nudOnaylanan, lblNot, txtNot);
+            btnYz.SetBounds(tam - ic - 190, lblYz.Top, 190, PencereDuzeni.ButonYuksekligi);
+            lblYz.Width = btnYz.Left - 12 - lblYz.Left;
+            lblYz.TextAlign = ContentAlignment.MiddleLeft;
+            lblYz.AutoEllipsis = true;
+            grpKarar.Controls.Add(btnYz);
+            Tema.ButonBoya(btnYz);
+            btnYz.Click += btnYz_Click;
             nudOnaylanan.Width = 180;
             int orta = nudOnaylanan.Top + nudOnaylanan.Height / 2;
             btnReddet.Anchor = btnOnayla.Anchor = AnchorStyles.Top | AnchorStyles.Left;
@@ -415,16 +422,79 @@ namespace SigortaPoliceYonetimi.Forms
             ActiveControl = kararVerilebilir ? (Control)nudOnaylanan : btnKapat;
         }
 
+        private readonly Button btnYz = new Button { Name = "btnYzAnaliz", TabIndex = 1 };
+        private DataRow yzSonucu;   // analiz yoksa null
+        private System.Threading.CancellationTokenSource yzIptal;   // analiz sürerken dolu
+
+        /// <summary>Ön analizin tek satırlık özeti; ayrıntı düğmeyle açılır.</summary>
         private void YzGoster()
         {
             DataRow yz = islemler.YzAnalizi(hasarId);
-            if (yz == null || yz["YzSiddet"] == DBNull.Value)
+            yzSonucu = yz != null && (yz["YzSiddet"] != DBNull.Value || yz["YzTarih"] != DBNull.Value) ? yz : null;
+            bool analizEdilebilir = hasar.Durum == Hasar.Beklemede && Oturum.Yetkili(KullaniciRolu.HasarUzmani);
+            btnYz.Text = yzSonucu != null ? "Analiz sonucunu gör" : "Fotoğrafı analiz et";
+            btnYz.Visible = yzSonucu != null || analizEdilebilir;
+            if (yzSonucu == null) lblYz.Text = "Yapay zeka ön analizi: henüz yapılmadı.";
+            else if (yz["YzSiddet"] == DBNull.Value) lblYz.Text = "Yapay zeka ön analizi: fotoğrafta hasar görülemedi.";
+            else lblYz.Text = "Yapay zeka önerisi" + (yz["YzTarih"] == DBNull.Value ? " (örnek)" : "") + ": " + yz["YzHasarTuru"] + "  ·  " + HasarAnalizi.SiddetAdi(yz["YzSiddet"].ToString())
+                + (yz["YzUyari"] == DBNull.Value ? "" : "  ·  uyarı var");   // tutar ve özet ayrıntıda; satır taşmasın
+        }
+
+        /// <summary>Sonuç varsa gösterir (karar bekleyen hasarda yeniden analiz de önerilir), yoksa analizi başlatır.</summary>
+        private async void btnYz_Click(object sender, EventArgs e)
+        {
+            if (yzIptal != null) { yzIptal.Cancel(); return; }
+            if (yzSonucu != null)
             {
-                lblYz.Text = "Yapay zeka ön analizi: henüz yapılmadı.";
+                bool yenilenebilir = hasar.Durum == Hasar.Beklemede && Oturum.Yetkili(KullaniciRolu.HasarUzmani);
+                using (YzSonucForm f = new YzSonucForm(yzSonucu, yenilenebilir))
+                    if (f.ShowDialog(this) != DialogResult.Retry) return;
+            }
+            if (lstFotograflar.Items.Count == 0)
+            {
+                Mesaj.Uyari(this, "Fotoğraf yok", "Analiz için önce hasara bir fotoğraf ekleyin.");
                 return;
             }
-            lblYz.Text = "Yapay zeka ön analizi: " + yz["YzHasarTuru"] + "  |  Şiddet: " + yz["YzSiddet"]
-                       + (yz["YzTahminiTutar"] == DBNull.Value ? "" : "  |  Tahmini tutar: " + new Prim(Convert.ToDecimal(yz["YzTahminiTutar"])));
+            if (!GeminiAnahtari.Var)
+            {
+                Mesaj.Uyari(this, "Yapay zeka ayarlanmamış", "Yönetici, Hesap ayarları sayfasındaki Uygulama bölümünden Gemini anahtarını girmeli. Analiz olmadan da karar verebilirsiniz.");
+                return;
+            }
+            YzIslemleri yz = new YzIslemleri();
+            if (yz.Analizci.DisariGonderir && !Mesaj.Onay(this, "Fotoğraf Google'a gönderilsin mi?",
+                "Son " + Math.Min(lstFotograflar.Items.Count, YzIslemleri.EnCokFotograf) + " fotoğraf, sigorta türü ve hasar açıklaması analiz için " + yz.Analizci.Ad
+                + " servisine gönderilir. Ad, TC, telefon ve plaka alanları gönderilmez; fotoğrafın içinde görünen plaka ya da yüzler gider.\n\n"
+                + "Ücretsiz kullanımda Google gönderilenleri ürünlerini geliştirmek için kullanabilir. Gerçek kişilere ait fotoğraf göndermeyin.", "Gönder ve analiz et")) return;
+
+            yzIptal = new System.Threading.CancellationTokenSource();
+            btnYz.Text = "Vazgeç";
+            lblYz.Text = "Fotoğraf inceleniyor, birkaç saniye sürebilir…";
+            btnOnayla.Enabled = btnReddet.Enabled = false;   // analiz bitmeden karar verilirse sonuç boşa gider
+            try
+            {
+                await yz.AnalizEtAsync(hasarId, yzIptal.Token);
+                if (IsDisposed) return;
+                YzGoster();
+                using (YzSonucForm f = new YzSonucForm(yzSonucu, false)) f.ShowDialog(this);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                if (IsDisposed) return;
+                LogYazici.HataYaz(ex);
+                Mesaj.Uyari(this, "Analiz yapılamadı", ex is AnalizException || ex is InvalidOperationException || ex is UnauthorizedAccessException
+                    ? ex.Message : "Beklenmeyen bir sorun oluştu. Analiz olmadan da karar verebilirsiniz.");
+            }
+            finally
+            {
+                yzIptal.Dispose();
+                yzIptal = null;
+                if (!IsDisposed)
+                {
+                    btnOnayla.Enabled = btnReddet.Enabled = true;
+                    YzGoster();
+                }
+            }
         }
 
         /// <summary>Fotoğraf listesini yeniler ve ilk (ya da istenirse son eklenen) fotoğrafı seçer.</summary>
@@ -595,6 +665,7 @@ namespace SigortaPoliceYonetimi.Forms
         /// <summary>Bildirim, karar ya da fotoğraf kaydedildiyse sonuç OK döner; açan liste kendini yeniler.</summary>
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            if (yzIptal != null) yzIptal.Cancel();
             if (kayitYapildi) DialogResult = DialogResult.OK;
             base.OnFormClosed(e);
         }

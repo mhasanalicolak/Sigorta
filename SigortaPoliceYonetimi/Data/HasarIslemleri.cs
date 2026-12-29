@@ -90,7 +90,7 @@ namespace SigortaPoliceYonetimi.Data
         {
             Oturum.YetkiIste(KullaniciRolu.Acente, KullaniciRolu.HasarUzmani);
             DataTable t = vt.ExecuteQuery(
-                "SELECT YzHasarTuru, YzSiddet, YzTahminiTutar FROM Hasarlar WHERE HasarId = @id",
+                "SELECT YzHasarTuru, YzSiddet, YzTahminiTutar, YzOzet, YzUyari, YzTarih, YzKaynak FROM Hasarlar WHERE HasarId = @id",
                 VeriTabani.Parametre("@id", hasarId));
             return t.Rows.Count == 0 ? null : t.Rows[0];
         }

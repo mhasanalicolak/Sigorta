@@ -30,6 +30,31 @@ namespace SigortaPoliceYonetimi.Forms
             Close();
         }
 
+        private OturumKilidi kilit;   // boşta kalınca ve Ctrl+L ile ekranı kilitler
+
+        /// <summary>Hesap ayarlarında seçilen boşta kilit süresini hemen geçerli yapar (0: kapalı).</summary>
+        public void KilitSuresiAyarla(int dakika)
+        {
+            if (kilit != null) kilit.SureAyarla(dakika);
+        }
+
+        /// <summary>Pencere görününce boşta kalmayı izlemeye başlar.</summary>
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (kilit != null || Oturum.Aktif == null) return;
+            int dakika = HesapIslemleri.VarsayilanKilitDakika;
+            try { dakika = new HesapIslemleri().BostaKilitDakika(Oturum.Aktif.KullaniciId); }
+            catch (Exception ex) { LogYazici.HataYaz(ex); }   // ayar okunamazsa varsayılan süreyle korunur
+            kilit = new OturumKilidi(this, dakika);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (kilit != null) { kilit.Dispose(); kilit = null; }
+            base.OnFormClosed(e);
+        }
+
         /// <summary>Kullanıcı açık/koyu modu değiştirdiyse true; Program pencereyi yeni renklerle yeniden açar.</summary>
         public bool TemaDegisti { get; private set; }
 
@@ -227,6 +252,7 @@ namespace SigortaPoliceYonetimi.Forms
             Ekle(GrupFinans, "Raporlar", "Raporlar", Tema.Ikon.Rapor, yonetici, () => new RaporForm());
             Ekle(GrupFinans, "Tarifeler", "Prim tarifeleri", Tema.Ikon.Etiket, yonetici, () => new TarifeForm());
             Ekle(GrupYonetim, "Kullanıcılar", "Kullanıcılar", Tema.Ikon.Hesap, yonetici, () => new KullaniciListeForm());
+            Ekle(GrupYonetim, "İşlem kayıtları", "İşlem kayıtları", Tema.Ikon.Liste, yonetici, () => new IslemKayitlariForm());
             Ekle(GrupGenel, "Hesap ayarları", "Hesap ayarları", Tema.Ikon.Ayar, true, () => new HesapAyarlariPaneli()).MenudeGoster = false;
         }
 
@@ -342,6 +368,9 @@ namespace SigortaPoliceYonetimi.Forms
             hesap.Gez += asagi => MenudeGez(hesap, asagi);
             hesap.HesapAyarlari += () => SayfaAc("Hesap ayarları");
             hesap.OturumuKapat += OturumuKapat;
+            Action adYenile = () => { if (Oturum.Aktif != null) hesap.AdGoster(Oturum.Aktif.AdSoyad); };
+            Oturum.AdYenilendi += adYenile;
+            hesap.Disposed += (o, e) => Oturum.AdYenilendi -= adYenile;
             const int altUst = 8, altAlt = 14;
             Panel altKisim = new Panel
             {
@@ -463,7 +492,10 @@ namespace SigortaPoliceYonetimi.Forms
             }
 
             if (hata != null)
-                Mesaj.Hata(this, s.Baslik + " açılamadı", "Sayfa yüklenirken bir sorun oluştu. Veritabanı bağlantısını kontrol edip yeniden deneyin.\n\nAyrıntı: " + hata.Message);
+            {
+                LogYazici.HataYaz(hata);
+                Mesaj.Hata(this, s.Baslik + " açılamadı", "Sayfa yüklenirken bir sorun oluştu. Veritabanı bağlantısını kontrol edip yeniden deneyin.");
+            }
             else if (!odakMenude)
                 SayfayaOdaklan(yeni);
         }
@@ -566,8 +598,11 @@ namespace SigortaPoliceYonetimi.Forms
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            // Kilitliyken görev çubuğundan kapatılamaz; kilit ekranından oturum kapatılıyorsa hiçbir pencere engelleyemez
+            if (kilit != null && kilit.Kilitli && !kilit.Cikiliyor && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; return; }
             AnaForm_FormClosing(this, e);
             base.OnFormClosing(e);
+            if (kilit != null && kilit.Cikiliyor) e.Cancel = false;
         }
 
         /// <summary>

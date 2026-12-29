@@ -16,10 +16,11 @@ namespace SigortaPoliceYonetimi.Forms
         private DegisiklikIzleyici izleyici;
 
         private readonly TextBox txtKullaniciAdi = new TextBox { Name = "txtKullaniciAdi", MaxLength = 30, TabIndex = 0 };
-        private readonly TextBox txtAdSoyad = new TextBox { Name = "txtAdSoyad", MaxLength = 80, TabIndex = 1 };
-        private readonly TextBox txtEposta = new TextBox { Name = "txtEposta", MaxLength = 100, TabIndex = 2 };
-        private readonly ComboBox cmbRol = new ComboBox { Name = "cmbRol", DropDownStyle = ComboBoxStyle.DropDownList, TabIndex = 3 };
-        private readonly TextBox txtSifre = new TextBox { Name = "txtSifre", MaxLength = 50, TabIndex = 4 };
+        private readonly TextBox txtAd = new TextBox { Name = "txtAd", MaxLength = 50, TabIndex = 1 };
+        private readonly TextBox txtSoyad = new TextBox { Name = "txtSoyad", MaxLength = 50, TabIndex = 2 };
+        private readonly TextBox txtEposta = new TextBox { Name = "txtEposta", MaxLength = 100, TabIndex = 3 };
+        private readonly ComboBox cmbRol = new ComboBox { Name = "cmbRol", DropDownStyle = ComboBoxStyle.DropDownList, TabIndex = 4 };
+        private readonly TextBox txtSifre = new TextBox { Name = "txtSifre", MaxLength = 50, TabIndex = 5 };
         private readonly Button btnKaydet = new Button { Name = "btnKaydet", Text = "Kaydet", TabIndex = 0 };
         private readonly Button btnVazgec = new Button { Name = "btnVazgec", Text = "Vazgeç", TabIndex = 1, DialogResult = DialogResult.Cancel };
 
@@ -42,12 +43,13 @@ namespace SigortaPoliceYonetimi.Forms
             if (kullanici != null)
             {
                 txtKullaniciAdi.Text = kullanici.KullaniciAdi;
-                txtAdSoyad.Text = kullanici.AdSoyad;
+                txtAd.Text = kullanici.Ad;
+                txtSoyad.Text = kullanici.Soyad;
                 txtEposta.Text = kullanici.Eposta ?? "";
                 cmbRol.SelectedIndex = Array.IndexOf(roller, kullanici.Rol);
             }
 
-            Controls.AddRange(new Control[] { txtKullaniciAdi, txtAdSoyad, txtEposta, cmbRol, btnKaydet, btnVazgec });
+            Controls.AddRange(new Control[] { txtKullaniciAdi, txtAd, txtSoyad, txtEposta, cmbRol, btnKaydet, btnVazgec });
             if (kullanici == null) Controls.Add(txtSifre);
             AcceptButton = btnKaydet;
             CancelButton = btnVazgec;
@@ -57,7 +59,7 @@ namespace SigortaPoliceYonetimi.Forms
             {
                 KutuCercevesi.Kilitle(txtKullaniciAdi, true);
                 if (musteri || kullaniciId == Oturum.KullaniciId) KutuCercevesi.Kilitle(cmbRol, true);
-                ActiveControl = txtAdSoyad;
+                ActiveControl = kullanici.Soyad.Length == 0 ? txtSoyad : txtAd;
             }
 
             btnKaydet.Click += btnKaydet_Click;
@@ -75,7 +77,7 @@ namespace SigortaPoliceYonetimi.Forms
             KartPanel kart = new KartPanel { Text = "Hesap bilgileri", TabIndex = 0 };
             List<Control> alanlar = new List<Control>
             {
-                Yazi("Kullanıcı adı *"), txtKullaniciAdi, Yazi("Ad soyad *"), txtAdSoyad,
+                Yazi("Kullanıcı adı *"), txtKullaniciAdi, Yazi("Ad *"), txtAd, Yazi("Soyad *"), txtSoyad,
                 Yazi(musteri ? "E-posta *" : "E-posta"), txtEposta, Yazi("Rol *"), cmbRol
             };
             if (kullanici == null) alanlar.AddRange(new Control[] { Yazi("İlk şifre *"), txtSifre });
@@ -86,7 +88,7 @@ namespace SigortaPoliceYonetimi.Forms
             altCubuk.SagaEkle(btnKaydet, btnVazgec);
 
             PencereDuzeni.Kur(this, pencereGenisligi, kart.Bottom, baslik, icerik, altCubuk);
-            baslik.Ayarla(Text, kullanici == null ? "İlk şifreyi kişiye siz iletin; girişten sonra değiştirebilir."
+            baslik.Ayarla(Text, kullanici == null ? "İlk şifreyi kişiye siz iletin; ilk girişte kendi şifresini belirler."
                 : musteri ? "Müşteri hesabının rolü değiştirilemez."
                 : kullanici.KullaniciId == Oturum.KullaniciId ? "Kendi rolünüzü değiştiremezsiniz."
                 : "Rol değişikliği kişinin bir sonraki girişinde geçerli olur.", null);
@@ -100,7 +102,8 @@ namespace SigortaPoliceYonetimi.Forms
             switch (ad)
             {
                 case "kullaniciAdi": return txtKullaniciAdi;
-                case "adSoyad": return txtAdSoyad;
+                case "ad": return txtAd;
+                case "soyad": return txtSoyad;
                 case "eposta": return txtEposta;
                 case "rol": return cmbRol;
                 case "sifre": return txtSifre;
@@ -113,15 +116,15 @@ namespace SigortaPoliceYonetimi.Forms
             KutuCercevesi.HatalariTemizle(this);
             string rol = cmbRol.SelectedIndex < 0 ? null : roller[cmbRol.SelectedIndex];
             List<KeyValuePair<string, string>> hatalar = kullanici == null
-                ? KullaniciYonetimi.Denetle(txtKullaniciAdi.Text, txtAdSoyad.Text, txtEposta.Text, rol, txtSifre.Text)
-                : KullaniciYonetimi.BilgiDenetle(txtAdSoyad.Text, txtEposta.Text, kullanici.MusteriMi);
+                ? KullaniciYonetimi.Denetle(txtKullaniciAdi.Text, txtAd.Text, txtSoyad.Text, txtEposta.Text, rol, txtSifre.Text)
+                : KullaniciYonetimi.BilgiDenetle(txtAd.Text, txtSoyad.Text, txtEposta.Text, kullanici.MusteriMi);
             if (hatalar.Count > 0) { PencereDuzeni.HatalariGoster(this, hatalar, AlanBul); return; }
             try
             {
-                if (kullanici == null) islemler.Ekle(txtKullaniciAdi.Text, txtAdSoyad.Text, txtEposta.Text, rol, txtSifre.Text);
-                else islemler.Guncelle(kullanici.KullaniciId, txtAdSoyad.Text, txtEposta.Text, rol);
+                if (kullanici == null) islemler.Ekle(txtKullaniciAdi.Text, txtAd.Text, txtSoyad.Text, txtEposta.Text, rol, txtSifre.Text);
+                else islemler.Guncelle(kullanici.KullaniciId, txtAd.Text, txtSoyad.Text, txtEposta.Text, rol);
                 if (izleyici != null) izleyici.Temizle();
-                Mesaj.Bilgi(this, txtAdSoyad.Text.Trim() + (kullanici == null ? " eklendi." : " güncellendi."));
+                Mesaj.Bilgi(this, Kullanici.AdDuzelt(txtAd.Text + " " + txtSoyad.Text) + (kullanici == null ? " eklendi." : " güncellendi."));
                 DialogResult = DialogResult.OK;
                 Close();
             }

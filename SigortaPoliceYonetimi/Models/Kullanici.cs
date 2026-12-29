@@ -40,6 +40,30 @@ namespace SigortaPoliceYonetimi.Models
             MusteriId = musteriId;
         }
 
+        /// <summary>
+        /// Ad ya da soyad kuralı: zorunlu, 2–50 karakter; harf, boşluk, kesme işareti, tire ve nokta. Uygunsa null döner.
+        /// </summary>
+        /// <param name="ne">Mesajın başı: "Adınızı", "Soyadı" gibi.</param>
+        public static string AdKurali(string deger, string ne)
+        {
+            string d = AdDuzelt(deger);
+            if (d.Length == 0) return ne + " yazın.";
+            if (d.Length < 2 || d.Length > 50) return "2–50 karakter olmalıdır.";
+            int harf = 0;
+            foreach (char c in d)
+            {
+                if (char.IsLetter(c)) harf++;
+                else if (" '’-.".IndexOf(c) < 0) return "Yalnız harf yazın.";
+            }
+            return harf < 2 ? "En az 2 harf olmalıdır." : null;
+        }
+
+        /// <summary>Baştaki, sondaki ve arka arkaya gelen boşlukları temizler.</summary>
+        public static string AdDuzelt(string deger)
+        {
+            return string.Join(" ", (deger ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
         /// <summary>Kullanıcının rolü verilen rollerden biri mi? Yönetici her şeye yetkilidir.</summary>
         public bool Yetkili(params KullaniciRolu[] roller)
         {
@@ -88,6 +112,17 @@ namespace SigortaPoliceYonetimi.Models
         public static void Kapat()
         {
             Aktif = null;
+        }
+
+        /// <summary>Oturumdaki kişinin adı değişince çalışır (hesap kartı ve karşılama yazısı yenilensin).</summary>
+        public static event Action AdYenilendi;
+
+        /// <summary>Kendi adını değiştiren kişinin açık oturumunu günceller.</summary>
+        public static void AdDegisti(string adSoyad)
+        {
+            if (Aktif == null || Aktif.AdSoyad == adSoyad) return;
+            Aktif = new Kullanici(Aktif.KullaniciId, Aktif.KullaniciAdi, adSoyad, Aktif.Rol.ToString(), Aktif.MusteriId);
+            if (AdYenilendi != null) AdYenilendi();
         }
 
         /// <summary>Oturumdaki kişi müşteri mi? (Yetkili(Musteri) yöneticide de true döndüğü için ayrı denetlenir.)</summary>

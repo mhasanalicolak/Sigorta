@@ -79,7 +79,9 @@ namespace SigortaPoliceYonetimi.Forms
             catch (KodBeklemeException ex)   // pencere kapatılıp hemen yeniden açıldı
             {
                 if (Kapandi) return;
-                lblAciklama.Text = "Az önce bir kod istediniz; o kod hâlâ geçerli. Elinizde değilse süre dolunca yeni kod isteyin.";
+                lblAciklama.Text = ex.KalanSaniye > 120
+                    ? "Bugün çok fazla kod istendi. Güvenlik için bir hesaba günde en çok " + DogrulamaIslemleri.GunlukKod + " kod verilir."
+                    : "Az önce bir kod istediniz; o kod hâlâ geçerli. Elinizde değilse süre dolunca yeni kod isteyin.";
                 alan.GeriSay(ex.KalanSaniye);
             }
             catch (InvalidOperationException ex)   // e-posta gönderilemedi (mesajlar EpostaGonderici'de)
@@ -248,7 +250,7 @@ namespace SigortaPoliceYonetimi.Forms
         {
             int kalan = (int)Math.Ceiling((bitis - DateTime.UtcNow).TotalSeconds);
             if (kalan <= 0) sayac.Stop();
-            lblSure.Text = "Yeni kodu " + kalan + " saniye sonra isteyebilirsiniz.";
+            lblSure.Text = "Yeni kodu " + KodBeklemeException.SureYazisi(kalan) + " sonra isteyebilirsiniz.";
             lblSure.Visible = kalan > 0;
             lnkYeniden.Visible = kalan <= 0;
         }
